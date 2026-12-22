@@ -24,6 +24,7 @@ A mobile-first PWA for tracking weight, calories eaten, and calories burned thro
 | `npm run test:coverage` | Run the tests with a coverage report |
 | `npm run typecheck` | Typecheck the app and tests |
 | `npm run lint` | Lint with oxlint |
+| `npm run generate-pwa-assets` | Regenerate the app icons in `public/` from `public/favicon.svg` (commit the results) |
 
 To try it on a phone, run `npm run dev -- --host` and open the printed network URL on a device on the same Wi-Fi.
 
