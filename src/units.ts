@@ -16,3 +16,8 @@ export function toKg(value: number, unit: WeightUnit): number {
 export function fromKg(kg: number, unit: WeightUnit): number {
   return unit === 'kg' ? kg : kg / KG_PER_LB
 }
+
+/** Formats a stored weight for display in the given unit, e.g. "181.4 lb". */
+export function formatWeight(weightKg: number, unit: WeightUnit): string {
+  return `${fromKg(weightKg, unit).toFixed(1)} ${unit}`
+}

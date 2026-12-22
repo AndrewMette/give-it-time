@@ -12,6 +12,8 @@ export interface WeightEntry {
   date: IsoDate
   /** Always stored in kilograms; convert with `fromKg`/`toKg` using the user's weight unit. */
   weightKg: number
+  /** When the entry was recorded (epoch ms); orders multiple entries on the same date. */
+  createdAt: number
 }
 
 export interface Settings {

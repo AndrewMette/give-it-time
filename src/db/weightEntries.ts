@@ -17,3 +17,9 @@ export async function listWeightEntries(from?: IsoDate, to?: IsoDate): Promise<W
     from && to ? IDBKeyRange.bound(from, to) : from ? IDBKeyRange.lowerBound(from) : to ? IDBKeyRange.upperBound(to) : undefined
   return db.getAllFromIndex('weightEntries', 'byDate', range)
 }
+
+/** Returns all entries, most recent date first. Entries on the same date are ordered newest-recorded first. */
+export async function listWeightEntriesNewestFirst(): Promise<WeightEntry[]> {
+  const entries = await listWeightEntries()
+  return entries.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
+}
