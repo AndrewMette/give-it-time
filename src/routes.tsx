@@ -9,6 +9,7 @@ import TodayIcon from '@mui/icons-material/Today'
 import AppLayout from './components/AppLayout'
 import CaloriesPage from './pages/CaloriesPage'
 import ExercisesPage from './pages/ExercisesPage'
+import FoodEditorPage from './pages/FoodEditorPage'
 import FoodsPage from './pages/FoodsPage'
 import NotFoundPage from './pages/NotFoundPage'
 import SettingsPage from './pages/SettingsPage'
@@ -40,6 +41,9 @@ export const routes: RouteObject[] = [
       { path: 'weight', element: <WeightPage /> },
       { path: 'trends', element: <TrendsPage /> },
       { path: 'foods', element: <FoodsPage /> },
+      { path: 'foods/new', element: <FoodEditorPage kind="basic" /> },
+      { path: 'foods/new-recipe', element: <FoodEditorPage kind="recipe" /> },
+      { path: 'foods/:foodId', element: <FoodEditorPage /> },
       { path: 'exercises', element: <ExercisesPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: '*', element: <NotFoundPage /> },

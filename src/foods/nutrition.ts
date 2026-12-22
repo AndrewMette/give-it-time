@@ -1,0 +1,101 @@
+import type { Food, Ingredient, Nutrients, RecipeFood } from '../db/db'
+
+export type FoodsById = ReadonlyMap<string, Food>
+
+export const noNutrients: Nutrients = { calories: 0, proteinG: 0, fiberG: 0 }
+
+export function indexFoods(foods: Food[]): Map<string, Food> {
+  return new Map(foods.map((food) => [food.id, food]))
+}
+
+export function addNutrients(a: Nutrients, b: Nutrients): Nutrients {
+  return { calories: a.calories + b.calories, proteinG: a.proteinG + b.proteinG, fiberG: a.fiberG + b.fiberG }
+}
+
+export function scaleNutrients(nutrients: Nutrients, factor: number): Nutrients {
+  return {
+    calories: nutrients.calories * factor,
+    proteinG: nutrients.proteinG * factor,
+    fiberG: nutrients.fiberG * factor,
+  }
+}
+
+/** How many of the food's units make up one serving. A recipe's unit is the serving itself. */
+function servingAmount(food: Food): number {
+  return food.kind === 'basic' ? food.servingAmount : 1
+}
+
+/**
+ * Nutrition in one serving of a food. A recipe's nutrition is the sum of its ingredients divided by its servings.
+ * `visiting` guards against cycles (the editor prevents them, but stored data shouldn't be able to hang the app).
+ */
+export function nutrientsPerServing(food: Food, foodsById: FoodsById, visiting = new Set<string>()): Nutrients {
+  if (food.kind === 'basic') {
+    const { calories, proteinG, fiberG } = food
+    return { calories, proteinG, fiberG }
+  }
+  if (visiting.has(food.id)) return noNutrients
+  visiting.add(food.id)
+  const total = food.ingredients.reduce(
+    (sum, ingredient) => addNutrients(sum, ingredientNutrients(ingredient, foodsById, visiting)),
+    noNutrients,
+  )
+  visiting.delete(food.id)
+  return scaleNutrients(total, 1 / food.servings)
+}
+
+/** Nutrition contributed by one ingredient line. Unknown foods count as nothing. */
+export function ingredientNutrients(ingredient: Ingredient, foodsById: FoodsById, visiting = new Set<string>()): Nutrients {
+  const food = foodsById.get(ingredient.foodId)
+  if (!food) return noNutrients
+  return scaleNutrients(nutrientsPerServing(food, foodsById, visiting), ingredient.amount / servingAmount(food))
+}
+
+/** The word shown after an amount of this food, e.g. "cup", "each", or "servings". */
+export function unitLabel(food: Food): string {
+  if (food.kind === 'recipe') return 'servings'
+  return food.servingUnit || 'each'
+}
+
+/** Describes one serving, e.g. "2 tbsp", "1 each", or "1 serving". */
+export function describeServing(food: Food): string {
+  if (food.kind === 'recipe') return '1 serving'
+  return `${food.servingAmount} ${food.servingUnit || 'each'}`
+}
+
+export function formatCalories(calories: number): string {
+  return `${Math.round(calories)} cal`
+}
+
+/** Formats grams to at most one decimal place, e.g. "8.1 g" or "9 g". */
+export function formatGrams(grams: number): string {
+  return `${Math.round(grams * 10) / 10} g`
+}
+
+/** e.g. "28.8 g protein · 9 g fiber" */
+export function formatProteinAndFiber({ proteinG, fiberG }: Nutrients): string {
+  return `${formatGrams(proteinG)} protein · ${formatGrams(fiberG)} fiber`
+}
+
+/** Recipes that list the given food directly as an ingredient. */
+export function recipesUsing(foodId: string, foods: Food[]): RecipeFood[] {
+  return foods.filter(
+    (food): food is RecipeFood => food.kind === 'recipe' && food.ingredients.some((i) => i.foodId === foodId),
+  )
+}
+
+/** True if `food` is `targetId` or contains it at any depth. */
+function containsFood(food: Food, targetId: string, foodsById: FoodsById, visiting = new Set<string>()): boolean {
+  if (food.id === targetId) return true
+  if (food.kind === 'basic' || visiting.has(food.id)) return false
+  visiting.add(food.id)
+  return food.ingredients.some((ingredient) => {
+    const child = foodsById.get(ingredient.foodId)
+    return child !== undefined && containsFood(child, targetId, foodsById, visiting)
+  })
+}
+
+/** Whether `candidate` can be added to the recipe `recipeId` without the recipe ending up containing itself. */
+export function canBeIngredientOf(candidate: Food, recipeId: string, foodsById: FoodsById): boolean {
+  return !containsFood(candidate, recipeId, foodsById)
+}
