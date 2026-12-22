@@ -1,5 +1,4 @@
 # give-it-time
-Personal fitness data tracker
 
 A mobile-first PWA for tracking weight, calories eaten, and calories burned through exercise. All data stays on the device in IndexedDB; there is no backend.
 
