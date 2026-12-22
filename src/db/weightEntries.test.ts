@@ -1,49 +1,51 @@
 import { resetDb } from '../test/resetDb'
-import type { WeightEntry } from './db'
 import { deleteWeightEntry, listWeightEntries, listWeightEntriesNewestFirst, saveWeightEntry } from './weightEntries'
 
 beforeEach(resetDb)
 
-function entry(id: string, date: string, weightKg = 80, createdAt = 0): WeightEntry {
-  return { id, date, weightKg, createdAt }
-}
-
 describe('weight entries', () => {
   it('lists saved entries ordered by date', async () => {
-    await saveWeightEntry(entry('b', '2026-12-20'))
-    await saveWeightEntry(entry('a', '2026-12-18'))
+    await saveWeightEntry({ date: '2026-12-20', weightKg: 80 })
+    await saveWeightEntry({ date: '2026-12-18', weightKg: 81 })
 
     const entries = await listWeightEntries()
 
-    expect(entries.map((e) => e.id)).toEqual(['a', 'b'])
+    expect(entries.map((e) => e.date)).toEqual(['2026-12-18', '2026-12-20'])
   })
 
-  it('filters by an inclusive date range', async () => {
-    await saveWeightEntry(entry('1', '2026-12-01'))
-    await saveWeightEntry(entry('2', '2026-12-10'))
-    await saveWeightEntry(entry('3', '2026-12-20'))
-
-    const entries = await listWeightEntries('2026-12-10', '2026-12-20')
-
-    expect(entries.map((e) => e.id)).toEqual(['2', '3'])
-  })
-
-  it('lists newest first, breaking same-date ties by when they were recorded', async () => {
-    await saveWeightEntry(entry('old', '2026-12-01', 80, 1))
-    await saveWeightEntry(entry('same-day-later', '2026-12-20', 80, 3))
-    await saveWeightEntry(entry('same-day-earlier', '2026-12-20', 80, 2))
+  it('lists newest first', async () => {
+    await saveWeightEntry({ date: '2026-12-10', weightKg: 80 })
+    await saveWeightEntry({ date: '2026-12-20', weightKg: 80 })
+    await saveWeightEntry({ date: '2026-12-01', weightKg: 80 })
 
     const entries = await listWeightEntriesNewestFirst()
 
-    expect(entries.map((e) => e.id)).toEqual(['same-day-later', 'same-day-earlier', 'old'])
+    expect(entries.map((e) => e.date)).toEqual(['2026-12-20', '2026-12-10', '2026-12-01'])
   })
 
-  it('overwrites an entry saved with the same id and deletes by id', async () => {
-    await saveWeightEntry(entry('x', '2026-12-22', 80))
-    await saveWeightEntry(entry('x', '2026-12-22', 79))
-    expect(await listWeightEntries()).toEqual([entry('x', '2026-12-22', 79)])
+  it('filters by an inclusive date range', async () => {
+    await saveWeightEntry({ date: '2026-12-01', weightKg: 80 })
+    await saveWeightEntry({ date: '2026-12-10', weightKg: 80 })
+    await saveWeightEntry({ date: '2026-12-20', weightKg: 80 })
 
-    await deleteWeightEntry('x')
-    expect(await listWeightEntries()).toEqual([])
+    const entries = await listWeightEntries('2026-12-10', '2026-12-20')
+
+    expect(entries.map((e) => e.date)).toEqual(['2026-12-10', '2026-12-20'])
+  })
+
+  it('replaces the weight when a second one is saved for the same date', async () => {
+    await saveWeightEntry({ date: '2026-12-22', weightKg: 80 })
+    await saveWeightEntry({ date: '2026-12-22', weightKg: 79 })
+
+    expect(await listWeightEntries()).toEqual([{ id: '2026-12-22', date: '2026-12-22', weightKg: 79 }])
+  })
+
+  it('deletes by id', async () => {
+    const kept = await saveWeightEntry({ date: '2026-12-21', weightKg: 80 })
+    const removed = await saveWeightEntry({ date: '2026-12-22', weightKg: 79 })
+
+    await deleteWeightEntry(removed.id)
+
+    expect(await listWeightEntries()).toEqual([kept])
   })
 })

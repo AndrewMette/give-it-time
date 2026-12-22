@@ -7,13 +7,13 @@ export const DB_VERSION = 2
 /** An ISO calendar date, e.g. "2026-12-22". */
 export type IsoDate = string
 
+/** One weight per calendar date; saving another weight for the same date replaces it. */
 export interface WeightEntry {
+  /** Always equal to `date`, which makes the date the entry's unique key. */
   id: string
   date: IsoDate
   /** Always stored in kilograms; convert with `fromKg`/`toKg` using the user's weight unit. */
   weightKg: number
-  /** When the entry was recorded (epoch ms); orders multiple entries on the same date. */
-  createdAt: number
 }
 
 export interface Settings {

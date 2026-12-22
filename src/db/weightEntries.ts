@@ -1,8 +1,11 @@
 import { getDb, type IsoDate, type WeightEntry } from './db'
 
-export async function saveWeightEntry(entry: WeightEntry): Promise<void> {
+/** Saves the weight for a date, replacing any weight already recorded for that date. */
+export async function saveWeightEntry(entry: Omit<WeightEntry, 'id'>): Promise<WeightEntry> {
+  const saved: WeightEntry = { ...entry, id: entry.date }
   const db = await getDb()
-  await db.put('weightEntries', entry)
+  await db.put('weightEntries', saved)
+  return saved
 }
 
 export async function deleteWeightEntry(id: string): Promise<void> {
@@ -18,8 +21,7 @@ export async function listWeightEntries(from?: IsoDate, to?: IsoDate): Promise<W
   return db.getAllFromIndex('weightEntries', 'byDate', range)
 }
 
-/** Returns all entries, most recent date first. Entries on the same date are ordered newest-recorded first. */
+/** Returns all entries, most recent date first. */
 export async function listWeightEntriesNewestFirst(): Promise<WeightEntry[]> {
-  const entries = await listWeightEntries()
-  return entries.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
+  return (await listWeightEntries()).reverse()
 }

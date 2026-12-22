@@ -71,9 +71,9 @@ describe('WeightPage', () => {
 
   it('lists history most recent first in the chosen unit', async () => {
     await saveSettings({ weightUnit: 'kg' })
-    await saveWeightEntry({ id: 'a', date: '2026-12-01', weightKg: 84, createdAt: 1 })
-    await saveWeightEntry({ id: 'c', date: '2026-12-20', weightKg: 82, createdAt: 3 })
-    await saveWeightEntry({ id: 'b', date: '2026-12-10', weightKg: 83, createdAt: 2 })
+    await saveWeightEntry({ date: '2026-12-01', weightKg: 84 })
+    await saveWeightEntry({ date: '2026-12-20', weightKg: 82 })
+    await saveWeightEntry({ date: '2026-12-10', weightKg: 83 })
 
     renderAppAt('/weight')
 
@@ -83,5 +83,76 @@ describe('WeightPage', () => {
       `${formatIsoDate('2026-12-10')}83.0 kg`,
       `${formatIsoDate('2026-12-01')}84.0 kg`,
     ])
+  })
+  it('replaces the existing weight when saving again for the same date', async () => {
+    const user = userEvent.setup()
+    renderAppAt('/weight')
+    const weightInput = await screen.findByRole('spinbutton', { name: /Weight/ })
+
+    await user.type(weightInput, '181')
+    await user.click(screen.getByRole('button', { name: 'Save weight' }))
+    await waitFor(() => expect(historyRows()[0]).toHaveTextContent('181.0 lb'))
+
+    await user.type(weightInput, '180.2')
+    await user.click(screen.getByRole('button', { name: 'Save weight' }))
+
+    await waitFor(() => expect(historyRows()[0]).toHaveTextContent('180.2 lb'))
+    expect(historyRows()).toHaveLength(1)
+    expect(await listWeightEntries()).toHaveLength(1)
+  })
+
+  it('deletes an entry from the history', async () => {
+    const user = userEvent.setup()
+    await saveWeightEntry({ date: '2026-12-10', weightKg: 83 })
+    await saveWeightEntry({ date: '2026-12-20', weightKg: 82 })
+    renderAppAt('/weight')
+
+    await user.click(await screen.findByRole('button', { name: `Delete weight for ${formatIsoDate('2026-12-20')}` }))
+
+    await waitFor(() => expect(historyRows()).toHaveLength(1))
+    expect(historyRows()[0]).toHaveTextContent(formatIsoDate('2026-12-10'))
+    expect((await listWeightEntries()).map((e) => e.date)).toEqual(['2026-12-10'])
+  })
+
+  it('returns to the empty state after deleting the last entry', async () => {
+    const user = userEvent.setup()
+    await saveWeightEntry({ date: '2026-12-20', weightKg: 82 })
+    renderAppAt('/weight')
+
+    await user.click(await screen.findByRole('button', { name: `Delete weight for ${formatIsoDate('2026-12-20')}` }))
+
+    expect(await screen.findByText('No weights recorded yet.')).toBeInTheDocument()
+  })
+  it('restores a deleted entry when Undo is pressed', async () => {
+    const user = userEvent.setup()
+    await saveWeightEntry({ date: '2026-12-20', weightKg: 82 })
+    renderAppAt('/weight')
+
+    await user.click(await screen.findByRole('button', { name: `Delete weight for ${formatIsoDate('2026-12-20')}` }))
+    expect(await screen.findByText(`Deleted weight for ${formatIsoDate('2026-12-20')}`)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+    await waitFor(() => expect(historyRows()).toHaveLength(1))
+    expect(historyRows()[0]).toHaveTextContent(formatIsoDate('2026-12-20'))
+    expect(await listWeightEntries()).toEqual([{ id: '2026-12-20', date: '2026-12-20', weightKg: 82 }])
+  })
+
+  it('notes when saving will replace the weight already recorded for the chosen date', async () => {
+    const user = userEvent.setup()
+    await saveWeightEntry({ date: todayIso(), weightKg: toKg(181, 'lb') })
+    await saveWeightEntry({ date: '2026-12-01', weightKg: toKg(185, 'lb') })
+    renderAppAt('/weight')
+
+    expect(await screen.findByText('Replaces 181.0 lb already recorded for this day')).toBeInTheDocument()
+
+    const dateInput = screen.getByLabelText(/Date/)
+    await user.clear(dateInput)
+    await user.type(dateInput, '2026-12-01')
+    expect(screen.getByText('Replaces 185.0 lb already recorded for this day')).toBeInTheDocument()
+
+    await user.clear(dateInput)
+    await user.type(dateInput, '2026-11-15')
+    expect(screen.queryByText(/already recorded for this day/)).not.toBeInTheDocument()
   })
 })
