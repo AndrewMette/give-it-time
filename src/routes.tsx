@@ -3,6 +3,7 @@ import type { RouteObject } from 'react-router'
 import FitnessCenterIcon from '@mui/icons-material/FitnessCenter'
 import MonitorWeightIcon from '@mui/icons-material/MonitorWeight'
 import RestaurantIcon from '@mui/icons-material/Restaurant'
+import SettingsIcon from '@mui/icons-material/Settings'
 import ShowChartIcon from '@mui/icons-material/ShowChart'
 import TodayIcon from '@mui/icons-material/Today'
 import AppLayout from './components/AppLayout'
@@ -10,6 +11,7 @@ import CaloriesPage from './pages/CaloriesPage'
 import ExercisesPage from './pages/ExercisesPage'
 import FoodsPage from './pages/FoodsPage'
 import NotFoundPage from './pages/NotFoundPage'
+import SettingsPage from './pages/SettingsPage'
 import TrendsPage from './pages/TrendsPage'
 import WeightPage from './pages/WeightPage'
 
@@ -26,6 +28,7 @@ export const navItems: NavItem[] = [
   { path: '/trends', label: 'Trends', icon: <ShowChartIcon /> },
   { path: '/foods', label: 'Foods', icon: <RestaurantIcon /> },
   { path: '/exercises', label: 'Exercises', icon: <FitnessCenterIcon /> },
+  { path: '/settings', label: 'Settings', icon: <SettingsIcon /> },
 ]
 
 export const routes: RouteObject[] = [
@@ -38,6 +41,7 @@ export const routes: RouteObject[] = [
       { path: 'trends', element: <TrendsPage /> },
       { path: 'foods', element: <FoodsPage /> },
       { path: 'exercises', element: <ExercisesPage /> },
+      { path: 'settings', element: <SettingsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

@@ -1,7 +1,8 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import type { WeightUnit } from '../units'
 
 export const DB_NAME = 'give-it-time'
-export const DB_VERSION = 1
+export const DB_VERSION = 2
 
 /** An ISO calendar date, e.g. "2026-12-22". */
 export type IsoDate = string
@@ -9,7 +10,12 @@ export type IsoDate = string
 export interface WeightEntry {
   id: string
   date: IsoDate
-  weight: number
+  /** Always stored in kilograms; convert with `fromKg`/`toKg` using the user's weight unit. */
+  weightKg: number
+}
+
+export interface Settings {
+  weightUnit: WeightUnit
 }
 
 export interface GiveItTimeDB extends DBSchema {
@@ -17,6 +23,11 @@ export interface GiveItTimeDB extends DBSchema {
     key: string
     value: WeightEntry
     indexes: { byDate: IsoDate }
+  }
+  /** Holds a single record under SETTINGS_KEY. */
+  settings: {
+    key: string
+    value: Settings
   }
 }
 
@@ -33,6 +44,9 @@ export function getDb(): Promise<IDBPDatabase<GiveItTimeDB>> {
       if (oldVersion < 1) {
         const weights = db.createObjectStore('weightEntries', { keyPath: 'id' })
         weights.createIndex('byDate', 'date')
+      }
+      if (oldVersion < 2) {
+        db.createObjectStore('settings')
       }
     },
   })
