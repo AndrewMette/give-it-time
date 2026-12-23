@@ -119,7 +119,7 @@ export default function RecipeForm({ recipe, foods, onSave }: RecipeFormProps) {
         slotProps={{ htmlInput: { inputMode: 'decimal', min: 0, step: 'any' } }}
       />
 
-      <Typography variant="h6" component="h3">
+      <Typography variant="h6" component="h2">
         Ingredients
       </Typography>
       <Stack spacing={2} divider={<Divider flexItem />}>

@@ -1,11 +1,8 @@
-import AppBar from '@mui/material/AppBar'
 import BottomNavigation from '@mui/material/BottomNavigation'
 import BottomNavigationAction, { bottomNavigationActionClasses } from '@mui/material/BottomNavigationAction'
 import Box from '@mui/material/Box'
 import Container from '@mui/material/Container'
 import Paper from '@mui/material/Paper'
-import Toolbar from '@mui/material/Toolbar'
-import Typography from '@mui/material/Typography'
 import { Link, Outlet, useLocation } from 'react-router'
 import { navItems } from '../routes'
 
@@ -22,15 +19,11 @@ export default function AppLayout() {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh' }}>
-      <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)' }}>
-        <Toolbar>
-          <Typography variant="h6" component="h1">
-            Give It Time
-          </Typography>
-        </Toolbar>
-      </AppBar>
-
-      <Container component="main" maxWidth="sm" sx={{ flex: 1, py: 2 }}>
+      <Container
+        component="main"
+        maxWidth="sm"
+        sx={{ flex: 1, pt: 'calc(env(safe-area-inset-top) + 16px)', pb: 2 }}
+      >
         <Outlet />
       </Container>
 

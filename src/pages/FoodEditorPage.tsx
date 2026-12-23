@@ -23,7 +23,7 @@ export default function FoodEditorPage({ kind = 'basic' }: FoodEditorPageProps) 
   const existing = foodId ? foods.find((food) => food.id === foodId) : undefined
   if (foodId && !existing) {
     return (
-      <Typography variant="h5" component="h2">
+      <Typography variant="h5" component="h1">
         Food not found
       </Typography>
     )
@@ -39,7 +39,7 @@ export default function FoodEditorPage({ kind = 'basic' }: FoodEditorPageProps) 
 
   return (
     <Stack spacing={3}>
-      <Typography variant="h5" component="h2">
+      <Typography variant="h5" component="h1">
         {title}
       </Typography>
       {editorKind === 'recipe' ? (

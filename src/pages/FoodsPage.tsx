@@ -94,7 +94,7 @@ export default function FoodsPage() {
 
   return (
     <Stack spacing={2}>
-      <Typography variant="h5" component="h2">
+      <Typography variant="h5" component="h1">
         Foods
       </Typography>
       <Stack direction="row" spacing={2}>

@@ -48,12 +48,12 @@ export default function WeightPage() {
 
   return (
     <Stack spacing={3}>
-      <Typography variant="h5" component="h2">
+      <Typography variant="h5" component="h1">
         Weight
       </Typography>
       <WeightEntryForm weightUnit={settings.weightUnit} existingEntries={entries ?? []} onSave={handleSave} />
       <Stack spacing={1}>
-        <Typography variant="h6" component="h3">
+        <Typography variant="h6" component="h2">
           History
         </Typography>
         {entries && <WeightHistoryList entries={entries} weightUnit={settings.weightUnit} onDelete={handleDelete} />}

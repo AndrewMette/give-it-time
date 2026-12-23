@@ -36,7 +36,7 @@ export default function SettingsPage() {
 
   return (
     <Stack spacing={3}>
-      <Typography variant="h5" component="h2">
+      <Typography variant="h5" component="h1">
         Settings
       </Typography>
       <FormControl>
@@ -73,7 +73,7 @@ export default function SettingsPage() {
 
       <Divider />
       <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
-        <Typography variant="h6" component="h3">
+        <Typography variant="h6" component="h2">
           Data
         </Typography>
         <Typography color="text.secondary">
