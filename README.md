@@ -1,6 +1,6 @@
 # give-it-time
 
-A mobile-first PWA for tracking weight, calories eaten, and calories burned through exercise. All data stays on the device in IndexedDB; there is no backend.
+A mobile-first PWA for tracking weight, calories eaten, macros, and calories burned through exercise. All data stays on the device in IndexedDB; there is no backend.
 
 ## Stack
 
