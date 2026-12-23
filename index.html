@@ -9,6 +9,13 @@
     <meta name="theme-color" content="#2e7d32" />
     <meta name="description" content="Track weight, calories eaten, and calories burned." />
     <title>Give It Time</title>
+    <!-- Brand green until the app (and its splash screen) renders, so launch doesn't flash white.
+         MUI's CssBaseline replaces this once it loads. -->
+    <style>
+      body {
+        background-color: #2e7d32;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>

@@ -18,7 +18,8 @@ export default defineConfig({
         short_name: 'Give It Time',
         description: 'Track weight, calories eaten, and calories burned.',
         theme_color: '#2e7d32',
-        background_color: '#ffffff',
+        // Matches the in-app splash screen so the OS launch screen blends into it.
+        background_color: '#2e7d32',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',
