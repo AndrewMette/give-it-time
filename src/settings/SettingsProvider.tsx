@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { Settings } from '../db/db'
-import { loadSettings, saveSettings } from '../db/settings'
+import { deleteAllData as deleteAllStoredData, type Settings } from '../db/db'
+import { defaultSettings, loadSettings, saveSettings } from '../db/settings'
 import { SettingsContext } from './SettingsContext'
 
 /**
@@ -30,7 +30,15 @@ export default function SettingsProvider({ children }: { children: ReactNode }) 
     [settings],
   )
 
-  const value = useMemo(() => (settings ? { settings, updateSettings } : null), [settings, updateSettings])
+  const deleteAllData = useCallback(async () => {
+    await deleteAllStoredData()
+    setSettings(defaultSettings)
+  }, [])
+
+  const value = useMemo(
+    () => (settings ? { settings, updateSettings, deleteAllData } : null),
+    [settings, updateSettings, deleteAllData],
+  )
 
   if (!value) return null
   return <SettingsContext value={value}>{children}</SettingsContext>

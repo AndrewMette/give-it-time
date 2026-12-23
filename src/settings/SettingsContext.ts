@@ -4,6 +4,8 @@ import type { Settings } from '../db/db'
 export interface SettingsContextValue {
   settings: Settings
   updateSettings: (changes: Partial<Settings>) => Promise<void>
+  /** Erases all local data and returns settings to their defaults. */
+  deleteAllData: () => Promise<void>
 }
 
 export const SettingsContext = createContext<SettingsContextValue | null>(null)

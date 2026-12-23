@@ -111,6 +111,14 @@ export function getDb(): Promise<IDBPDatabase<GiveItTimeDB>> {
   return dbPromise
 }
 
+/** Permanently erases every record in every store (weights, foods, settings, …) in one transaction. */
+export async function deleteAllData(): Promise<void> {
+  const db = await getDb()
+  const storeNames = Array.from(db.objectStoreNames)
+  const transaction = db.transaction(storeNames, 'readwrite')
+  await Promise.all([...storeNames.map((name) => transaction.objectStore(name).clear()), transaction.done])
+}
+
 /** Closes and forgets the cached connection. Intended for tests. */
 export async function closeDb(): Promise<void> {
   if (dbPromise) {
