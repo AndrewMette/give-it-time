@@ -8,6 +8,11 @@ export async function saveWeightEntry(entry: Omit<WeightEntry, 'id'>): Promise<W
   return saved
 }
 
+export async function hasWeightEntries(): Promise<boolean> {
+  const db = await getDb()
+  return (await db.count('weightEntries')) > 0
+}
+
 export async function deleteWeightEntry(id: string): Promise<void> {
   const db = await getDb()
   await db.delete('weightEntries', id)

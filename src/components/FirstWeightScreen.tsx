@@ -1,0 +1,96 @@
+import Button from '@mui/material/Button'
+import Container from '@mui/material/Container'
+import InputAdornment from '@mui/material/InputAdornment'
+import Stack from '@mui/material/Stack'
+import TextField from '@mui/material/TextField'
+import ToggleButton from '@mui/material/ToggleButton'
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
+import Typography from '@mui/material/Typography'
+import { useState, type FormEvent } from 'react'
+import { todayIso } from '../dates'
+import { saveWeightEntry } from '../db/weightEntries'
+import { useSettings } from '../settings/SettingsContext'
+import { toKg, weightUnitLabels, type WeightUnit } from '../units'
+
+interface FirstWeightScreenProps {
+  onSaved: () => void
+}
+
+/** Full-screen first-run step that records the user's current weight, which other features depend on. */
+export default function FirstWeightScreen({ onSaved }: FirstWeightScreenProps) {
+  const { settings, updateSettings } = useSettings()
+  const [weight, setWeight] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const weightValue = Number(weight)
+  const isValid = weight.trim() !== '' && Number.isFinite(weightValue) && weightValue > 0
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!isValid) return
+    setSaving(true)
+    try {
+      await saveWeightEntry({ date: todayIso(), weightKg: toKg(weightValue, settings.weightUnit) })
+      onSaved()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Container
+      component="main"
+      maxWidth="sm"
+      sx={{
+        minHeight: '100dvh',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
+        pt: 'calc(16px + env(safe-area-inset-top))',
+        pb: 'calc(16px + env(safe-area-inset-bottom))',
+      }}
+    >
+      <Stack component="form" spacing={3} onSubmit={handleSubmit} noValidate>
+        <Stack spacing={1}>
+          <Typography variant="h5" component="h1">
+            Welcome to Give It Time
+          </Typography>
+          <Typography color="text.secondary">
+            To get started, enter your current weight. It&apos;s used to track your progress and estimate calories
+            burned.
+          </Typography>
+        </Stack>
+        <ToggleButtonGroup
+          exclusive
+          fullWidth
+          color="primary"
+          aria-label="Weight unit"
+          value={settings.weightUnit}
+          // Saved as the app-wide unit; it can be changed later in Settings.
+          onChange={(_, unit: WeightUnit | null) => unit && updateSettings({ weightUnit: unit })}
+        >
+          {(Object.keys(weightUnitLabels) as WeightUnit[]).map((unit) => (
+            <ToggleButton key={unit} value={unit} sx={{ textTransform: 'none' }}>
+              {weightUnitLabels[unit]}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+        <TextField
+          label="Current weight"
+          type="number"
+          value={weight}
+          onChange={(event) => setWeight(event.target.value)}
+          required
+          autoFocus
+          slotProps={{
+            htmlInput: { inputMode: 'decimal', min: 0, step: 0.1 },
+            input: { endAdornment: <InputAdornment position="end">{settings.weightUnit}</InputAdornment> },
+          }}
+        />
+        <Button type="submit" variant="contained" size="large" disabled={!isValid || saving}>
+          Continue
+        </Button>
+      </Stack>
+    </Container>
+  )
+}
