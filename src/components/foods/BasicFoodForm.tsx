@@ -1,4 +1,5 @@
 import Autocomplete from '@mui/material/Autocomplete'
+import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import InputAdornment from '@mui/material/InputAdornment'
 import Stack from '@mui/material/Stack'
@@ -6,12 +7,15 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import type { BasicFood } from '../../db/db'
+import type { BasicFood, Macro } from '../../db/db'
+import { macroDefinitions, trackedMacros } from '../../foods/macros'
+import { useSettings } from '../../settings/SettingsContext'
 
 const UNIT_SUGGESTIONS = ['g', 'oz', 'cup', 'tbsp', 'tsp', 'ml', 'fl oz', 'slice', 'piece', 'scoop']
 
-function isNonNegativeNumber(value: string): boolean {
-  return value.trim() !== '' && Number(value) >= 0
+/** Blank is allowed (it saves as 0); anything else must be a number of at least 0. */
+function isBlankOrNonNegative(value: string): boolean {
+  return value.trim() === '' || Number(value) >= 0
 }
 
 interface BasicFoodFormProps {
@@ -25,16 +29,26 @@ export default function BasicFoodForm({ food, onSave }: BasicFoodFormProps) {
   const [servingAmount, setServingAmount] = useState(String(food?.servingAmount ?? 1))
   const [servingUnit, setServingUnit] = useState(food?.servingUnit ?? '')
   const [calories, setCalories] = useState(food ? String(food.calories) : '')
-  const [protein, setProtein] = useState(food ? String(food.proteinG) : '')
-  const [fiber, setFiber] = useState(food ? String(food.fiberG) : '')
+  const [macroValues, setMacroValues] = useState(
+    () => Object.fromEntries(macroDefinitions.map(({ key }) => [key, food ? String(food[key]) : ''])) as Record<Macro, string>,
+  )
   const [saving, setSaving] = useState(false)
+  const macros = trackedMacros(useSettings().settings)
 
   const amountValue = Number(servingAmount)
   const isValid =
     name.trim() !== '' &&
     servingAmount.trim() !== '' &&
     amountValue > 0 &&
-    [calories, protein, fiber].every(isNonNegativeNumber)
+    calories.trim() !== '' &&
+    Number(calories) >= 0 &&
+    macros.every(({ key }) => isBlankOrNonNegative(macroValues[key]))
+
+  /** Tracked macros come from the form (blank = 0); untracked ones keep whatever the food already had. */
+  function macroValueToSave(key: Macro): number {
+    if (macros.some((macro) => macro.key === key)) return Number(macroValues[key]) || 0
+    return food?.[key] ?? 0
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -48,8 +62,10 @@ export default function BasicFoodForm({ food, onSave }: BasicFoodFormProps) {
         servingAmount: amountValue,
         servingUnit: servingUnit.trim(),
         calories: Number(calories),
-        proteinG: Number(protein),
-        fiberG: Number(fiber),
+        proteinG: macroValueToSave('proteinG'),
+        carbsG: macroValueToSave('carbsG'),
+        fatG: macroValueToSave('fatG'),
+        fiberG: macroValueToSave('fiberG'),
       })
     } finally {
       setSaving(false)
@@ -91,32 +107,25 @@ export default function BasicFoodForm({ food, onSave }: BasicFoodFormProps) {
         required
         slotProps={{ htmlInput: { inputMode: 'decimal', min: 0, step: 'any' } }}
       />
-      <Stack direction="row" spacing={2}>
-        <TextField
-          label="Protein"
-          type="number"
-          value={protein}
-          onChange={(event) => setProtein(event.target.value)}
-          required
-          slotProps={{
-            htmlInput: { inputMode: 'decimal', min: 0, step: 'any' },
-            input: { endAdornment: <InputAdornment position="end">g</InputAdornment> },
-          }}
-          sx={{ flex: 1 }}
-        />
-        <TextField
-          label="Fiber"
-          type="number"
-          value={fiber}
-          onChange={(event) => setFiber(event.target.value)}
-          required
-          slotProps={{
-            htmlInput: { inputMode: 'decimal', min: 0, step: 'any' },
-            input: { endAdornment: <InputAdornment position="end">g</InputAdornment> },
-          }}
-          sx={{ flex: 1 }}
-        />
-      </Stack>
+      {macros.length > 0 && (
+        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
+          {macros.map(({ key, label }) => (
+            <TextField
+              key={key}
+              label={label}
+              type="number"
+              value={macroValues[key]}
+              onChange={(event) => setMacroValues((current) => ({ ...current, [key]: event.target.value }))}
+              placeholder="0"
+              slotProps={{
+                inputLabel: { shrink: true },
+                htmlInput: { inputMode: 'decimal', min: 0, step: 'any' },
+                input: { endAdornment: <InputAdornment position="end">g</InputAdornment> },
+              }}
+            />
+          ))}
+        </Box>
+      )}
       <Stack direction="row" spacing={2}>
         <Button component={Link} to="/foods" variant="outlined" size="large" sx={{ flex: 1 }}>
           Cancel

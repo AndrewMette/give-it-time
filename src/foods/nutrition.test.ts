@@ -1,8 +1,10 @@
 import type { BasicFood, Food, RecipeFood } from '../db/db'
+import { macroDefinitions } from './macros'
 import {
   canBeIngredientOf,
   describeServing,
   formatGrams,
+  formatMacros,
   indexFoods,
   ingredientNutrients,
   nutrientsPerServing,
@@ -17,6 +19,8 @@ const banana: BasicFood = {
   servingUnit: '',
   calories: 105,
   proteinG: 1.3,
+  carbsG: 27,
+  fatG: 0.4,
   fiberG: 3.1,
 }
 const milk: BasicFood = {
@@ -27,6 +31,8 @@ const milk: BasicFood = {
   servingUnit: 'cup',
   calories: 122,
   proteinG: 8.1,
+  carbsG: 12,
+  fatG: 4.8,
   fiberG: 0,
 }
 const peanutButter: BasicFood = {
@@ -37,6 +43,8 @@ const peanutButter: BasicFood = {
   servingUnit: 'tbsp',
   calories: 190,
   proteinG: 7,
+  carbsG: 7,
+  fatG: 16,
   fiberG: 2,
 }
 const flax: BasicFood = {
@@ -47,6 +55,8 @@ const flax: BasicFood = {
   servingUnit: 'tbsp',
   calories: 37,
   proteinG: 1.3,
+  carbsG: 2,
+  fatG: 3,
   fiberG: 1.9,
 }
 const smoothie: RecipeFood = {
@@ -69,14 +79,24 @@ describe('nutrition', () => {
     const milkNutrients = ingredientNutrients({ foodId: 'milk', amount: 1.5 }, byId)
     expect(milkNutrients.calories).toBe(183)
     expect(milkNutrients.proteinG).toBeCloseTo(12.15)
+    expect(milkNutrients.carbsG).toBe(18)
+    expect(milkNutrients.fatG).toBeCloseTo(7.2)
     expect(milkNutrients.fiberG).toBe(0)
-    expect(ingredientNutrients({ foodId: 'pb', amount: 4 }, byId)).toEqual({ calories: 380, proteinG: 14, fiberG: 4 })
+    expect(ingredientNutrients({ foodId: 'pb', amount: 4 }, byId)).toEqual({
+      calories: 380,
+      proteinG: 14,
+      carbsG: 14,
+      fatG: 32,
+      fiberG: 4,
+    })
   })
 
   it('sums a recipe from its ingredients', () => {
     const nutrients = nutrientsPerServing(smoothie, byId)
     expect(nutrients.calories).toBe(705)
     expect(nutrients.proteinG).toBeCloseTo(28.75)
+    expect(nutrients.carbsG).toBeCloseTo(61)
+    expect(nutrients.fatG).toBeCloseTo(42.6)
     expect(nutrients.fiberG).toBeCloseTo(9)
   })
 
@@ -114,7 +134,13 @@ describe('nutrition', () => {
         { foodId: 'gone', amount: 1 },
       ],
     }
-    expect(nutrientsPerServing(a, indexFoods([a, b, banana]))).toEqual({ calories: 105, proteinG: 1.3, fiberG: 3.1 })
+    expect(nutrientsPerServing(a, indexFoods([a, b, banana]))).toEqual({
+      calories: 105,
+      proteinG: 1.3,
+      carbsG: 27,
+      fatG: 0.4,
+      fiberG: 3.1,
+    })
   })
 })
 
@@ -123,6 +149,19 @@ describe('formatGrams', () => {
     expect(formatGrams(28.75)).toBe('28.8 g')
     expect(formatGrams(9.000000000000002)).toBe('9 g')
     expect(formatGrams(0)).toBe('0 g')
+  })
+})
+
+describe('formatMacros', () => {
+  const nutrients = { calories: 705, proteinG: 28.75, carbsG: 61, fatG: 42.6, fiberG: 9 }
+
+  it('formats only the given macros, in order', () => {
+    expect(formatMacros(nutrients, macroDefinitions)).toBe('28.8 g protein · 61 g carbs · 42.6 g fat · 9 g fiber')
+    expect(formatMacros(nutrients, [macroDefinitions[3], macroDefinitions[0]])).toBe('9 g fiber · 28.8 g protein')
+  })
+
+  it('is empty when no macros are tracked', () => {
+    expect(formatMacros(nutrients, [])).toBe('')
   })
 })
 

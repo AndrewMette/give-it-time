@@ -15,7 +15,7 @@ describe('SettingsPage', () => {
   })
 
   it('shows the saved weight unit', async () => {
-    await saveSettings({ weightUnit: 'kg' })
+    await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
     renderAppAt('/settings')
     expect(await screen.findByRole('radio', { name: 'Kilograms (kg)' })).toBeChecked()
   })
@@ -27,11 +27,31 @@ describe('SettingsPage', () => {
     await user.click(await screen.findByRole('radio', { name: 'Kilograms (kg)' }))
 
     expect(screen.getByRole('radio', { name: 'Kilograms (kg)' })).toBeChecked()
-    await waitFor(async () => expect(await loadSettings()).toEqual({ weightUnit: 'kg' }))
+    await waitFor(async () => expect(await loadSettings()).toEqual({ ...defaultSettings, weightUnit: 'kg' }))
   })
+  it('tracks every macro by default', async () => {
+    renderAppAt('/settings')
+    for (const name of ['Protein', 'Carbs', 'Fat', 'Fiber']) {
+      expect(await screen.findByRole('checkbox', { name })).toBeChecked()
+    }
+  })
+
+  it('saves which macros are tracked', async () => {
+    const user = userEvent.setup()
+    renderAppAt('/settings')
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Carbs' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Fiber' }))
+    expect(screen.getByRole('checkbox', { name: 'Carbs' })).not.toBeChecked()
+    await waitFor(async () => expect((await loadSettings()).untrackedMacros).toEqual(['carbsG', 'fiberG']))
+
+    await user.click(screen.getByRole('checkbox', { name: 'Carbs' }))
+    await waitFor(async () => expect((await loadSettings()).untrackedMacros).toEqual(['fiberG']))
+  })
+
   describe('delete all data', () => {
     beforeEach(async () => {
-      await saveSettings({ weightUnit: 'kg' })
+      await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
       await saveWeightEntry({ date: '2026-12-20', weightKg: 82 })
       await saveFood({
         id: 'banana',
@@ -41,6 +61,8 @@ describe('SettingsPage', () => {
         servingUnit: '',
         calories: 105,
         proteinG: 1.3,
+        carbsG: 27,
+        fatG: 0.4,
         fiberG: 3.1,
       })
     })
@@ -56,7 +78,7 @@ describe('SettingsPage', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
       expect(await listWeightEntries()).toHaveLength(1)
       expect(await listFoods()).toHaveLength(1)
-      expect(await loadSettings()).toEqual({ weightUnit: 'kg' })
+      expect(await loadSettings()).toEqual({ ...defaultSettings, weightUnit: 'kg' })
     })
 
     it('erases weights, foods and settings once confirmed', async () => {

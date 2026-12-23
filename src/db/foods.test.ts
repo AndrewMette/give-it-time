@@ -6,7 +6,7 @@ import { deleteFood, listFoods, saveFood } from './foods'
 beforeEach(resetDb)
 
 function basic(id: string, name: string): BasicFood {
-  return { id, kind: 'basic', name, servingAmount: 1, servingUnit: '', calories: 100, proteinG: 1, fiberG: 2 }
+  return { id, kind: 'basic', name, servingAmount: 1, servingUnit: '', calories: 100, proteinG: 1, carbsG: 3, fatG: 4, fiberG: 2 }
 }
 
 describe('foods', () => {
@@ -26,7 +26,7 @@ describe('foods', () => {
     await deleteFood('1')
     expect(await listFoods()).toEqual([])
   })
-  it('gives foods saved before protein and fiber existed zero of each', async () => {
+  it('gives foods saved before macros existed zero of each', async () => {
     // Recreate the version 3 schema with a food that has no protein or fiber.
     const v3 = await openDB(DB_NAME, 3, {
       upgrade(db) {
@@ -40,8 +40,33 @@ describe('foods', () => {
     v3.close()
 
     expect(await listFoods()).toEqual([
-      { id: '1', kind: 'basic', name: 'Banana', servingAmount: 1, servingUnit: '', calories: 105, proteinG: 0, fiberG: 0 },
+      {
+        id: '1',
+        kind: 'basic',
+        name: 'Banana',
+        servingAmount: 1,
+        servingUnit: '',
+        calories: 105,
+        proteinG: 0,
+        carbsG: 0,
+        fatG: 0,
+        fiberG: 0,
+      },
       { id: '2', kind: 'recipe', name: 'Snack', servings: 1, ingredients: [{ foodId: '1', amount: 1 }] },
     ])
+  })
+  it('gives foods saved before carbs and fat existed zero of each, keeping protein and fiber', async () => {
+    const v4 = await openDB(DB_NAME, 4, {
+      upgrade(db) {
+        db.createObjectStore('weightEntries', { keyPath: 'id' }).createIndex('byDate', 'date')
+        db.createObjectStore('settings')
+        db.createObjectStore('foods', { keyPath: 'id' })
+      },
+    })
+    const banana = { id: '1', kind: 'basic', name: 'Banana', servingAmount: 1, servingUnit: '', calories: 105, proteinG: 1.3, fiberG: 3.1 }
+    await v4.put('foods', banana)
+    v4.close()
+
+    expect(await listFoods()).toEqual([{ ...banana, carbsG: 0, fatG: 0 }])
   })
 })

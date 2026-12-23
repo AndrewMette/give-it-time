@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { formatIsoDate, todayIso } from '../dates'
-import { saveSettings } from '../db/settings'
+import { defaultSettings, saveSettings } from '../db/settings'
 import { listWeightEntries, saveWeightEntry } from '../db/weightEntries'
 import { renderAppAt } from '../test/renderWithRouter'
 import { resetDb } from '../test/resetDb'
@@ -70,7 +70,7 @@ describe('WeightPage', () => {
   })
 
   it('lists history most recent first in the chosen unit', async () => {
-    await saveSettings({ weightUnit: 'kg' })
+    await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
     await saveWeightEntry({ date: '2026-12-01', weightKg: 84 })
     await saveWeightEntry({ date: '2026-12-20', weightKg: 82 })
     await saveWeightEntry({ date: '2026-12-10', weightKg: 83 })

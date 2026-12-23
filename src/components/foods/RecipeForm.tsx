@@ -17,13 +17,16 @@ import {
   canBeIngredientOf,
   describeServing,
   formatCalories,
-  formatProteinAndFiber,
+  formatMacros,
   indexFoods,
   ingredientNutrients,
   noNutrients,
   scaleNutrients,
   unitLabel,
 } from '../../foods/nutrition'
+import { trackedMacros } from '../../foods/macros'
+import { useSettings } from '../../settings/SettingsContext'
+import type { Nutrients } from '../../db/db'
 
 interface IngredientRow {
   key: string
@@ -59,6 +62,7 @@ export default function RecipeForm({ recipe, foods, onSave }: RecipeFormProps) {
   )
   const [saving, setSaving] = useState(false)
 
+  const macros = trackedMacros(useSettings().settings)
   const foodsById = useMemo(() => indexFoods(foods), [foods])
   const candidates = useMemo(
     () => foods.filter((food) => canBeIngredientOf(food, id, foodsById)),
@@ -74,6 +78,8 @@ export default function RecipeForm({ recipe, foods, onSave }: RecipeFormProps) {
     noNutrients,
   )
   const perServing = scaleNutrients(total, 1 / servingsValue)
+  const describe = (nutrients: Nutrients) =>
+    [formatCalories(nutrients.calories), formatMacros(nutrients, macros)].filter(Boolean).join(' · ')
 
   function updateRow(key: string, changes: Partial<IngredientRow>) {
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...changes } : row)))
@@ -174,11 +180,11 @@ export default function RecipeForm({ recipe, foods, onSave }: RecipeFormProps) {
       <Divider />
       <Stack spacing={0.5}>
         <Typography sx={{ fontWeight: 500 }}>
-          Total: {formatCalories(total.calories)} · {formatProteinAndFiber(total)}
+          Total: {describe(total)}
         </Typography>
         {servingsValid && servingsValue !== 1 && (
           <Typography color="text.secondary">
-            Per serving: {formatCalories(perServing.calories)} · {formatProteinAndFiber(perServing)}
+            Per serving: {describe(perServing)}
           </Typography>
         )}
       </Stack>

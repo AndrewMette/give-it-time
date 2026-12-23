@@ -1,7 +1,10 @@
 import Button from '@mui/material/Button'
+import Checkbox from '@mui/material/Checkbox'
 import Divider from '@mui/material/Divider'
 import FormControl from '@mui/material/FormControl'
 import FormControlLabel from '@mui/material/FormControlLabel'
+import FormGroup from '@mui/material/FormGroup'
+import FormHelperText from '@mui/material/FormHelperText'
 import FormLabel from '@mui/material/FormLabel'
 import Radio from '@mui/material/Radio'
 import RadioGroup from '@mui/material/RadioGroup'
@@ -10,6 +13,8 @@ import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 import AppSnackbar from '../components/AppSnackbar'
 import DeleteAllDataDialog from '../components/DeleteAllDataDialog'
+import type { Macro } from '../db/db'
+import { macroDefinitions } from '../foods/macros'
 import { useSettings } from '../settings/SettingsContext'
 import { weightUnitLabels, type WeightUnit } from '../units'
 
@@ -17,6 +22,11 @@ export default function SettingsPage() {
   const { settings, updateSettings, deleteAllData } = useSettings()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [deletedNoticeOpen, setDeletedNoticeOpen] = useState(false)
+
+  function setMacroTracked(key: Macro, tracked: boolean) {
+    const others = settings.untrackedMacros.filter((macro) => macro !== key)
+    updateSettings({ untrackedMacros: tracked ? others : [...others, key] })
+  }
 
   async function handleDeleteAll() {
     await deleteAllData()
@@ -40,6 +50,25 @@ export default function SettingsPage() {
             <FormControlLabel key={unit} value={unit} control={<Radio />} label={weightUnitLabels[unit]} />
           ))}
         </RadioGroup>
+      </FormControl>
+
+      <FormControl component="fieldset">
+        <FormLabel component="legend">Macros to track</FormLabel>
+        <FormGroup>
+          {macroDefinitions.map(({ key, label }) => (
+            <FormControlLabel
+              key={key}
+              label={label}
+              control={
+                <Checkbox
+                  checked={!settings.untrackedMacros.includes(key)}
+                  onChange={(event) => setMacroTracked(key, event.target.checked)}
+                />
+              }
+            />
+          ))}
+        </FormGroup>
+        <FormHelperText>Calories are always tracked. Hiding a macro keeps any values already entered.</FormHelperText>
       </FormControl>
 
       <Divider />

@@ -19,12 +19,14 @@ import { deleteFood, saveFood } from '../db/foods'
 import {
   describeServing,
   formatCalories,
-  formatProteinAndFiber,
+  formatMacros,
   indexFoods,
   nutrientsPerServing,
   recipesUsing,
   type FoodsById,
 } from '../foods/nutrition'
+import { trackedMacros, type MacroDefinition } from '../foods/macros'
+import { useSettings } from '../settings/SettingsContext'
 import { useFoods } from '../foods/useFoods'
 
 interface Notice {
@@ -34,8 +36,8 @@ interface Notice {
   restore?: Food
 }
 
-/** Two lines: serving and calories, then protein and fiber per serving. */
-function describeFood(food: Food, foodsById: FoodsById) {
+/** Serving and calories, then the tracked macros per serving on a second line. */
+function describeFood(food: Food, foodsById: FoodsById, macros: MacroDefinition[]) {
   const nutrients = nutrientsPerServing(food, foodsById)
   const calories = formatCalories(nutrients.calories)
   const firstLine =
@@ -44,17 +46,19 @@ function describeFood(food: Food, foodsById: FoodsById) {
       : food.servings === 1
         ? `Recipe · ${calories}`
         : `Recipe · ${food.servings} servings · ${calories} each`
+  if (macros.length === 0) return firstLine
   return (
     <>
       {firstLine}
       <br />
-      {formatProteinAndFiber(nutrients)}
+      {formatMacros(nutrients, macros)}
     </>
   )
 }
 
 export default function FoodsPage() {
   const { foods, reload } = useFoods()
+  const macros = trackedMacros(useSettings().settings)
   const [query, setQuery] = useState('')
   const [notice, setNotice] = useState<Notice | null>(null)
   const [noticeOpen, setNoticeOpen] = useState(false)
@@ -141,7 +145,7 @@ export default function FoodsPage() {
                   }
                 >
                   <ListItemButton component={Link} to={`/foods/${food.id}`} sx={{ pl: 0 }}>
-                    <ListItemText primary={food.name} secondary={describeFood(food, foodsById)} />
+                    <ListItemText primary={food.name} secondary={describeFood(food, foodsById, macros)} />
                   </ListItemButton>
                 </ListItem>
               ))}

@@ -2,7 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { WeightUnit } from '../units'
 
 export const DB_NAME = 'give-it-time'
-export const DB_VERSION = 4
+export const DB_VERSION = 5
 
 /** An ISO calendar date, e.g. "2026-12-22". */
 export type IsoDate = string
@@ -18,6 +18,11 @@ export interface WeightEntry {
 
 export interface Settings {
   weightUnit: WeightUnit
+  /**
+   * Macros the user has turned off. Stored as the ones *not* tracked so that any macro added
+   * in the future is tracked by default without migrating saved settings.
+   */
+  untrackedMacros: Macro[]
 }
 
 /** Nutrition for one serving of a food. */
@@ -25,11 +30,18 @@ export interface Nutrients {
   calories: number
   /** Grams of protein. */
   proteinG: number
+  /** Grams of carbohydrates. */
+  carbsG: number
+  /** Grams of fat. */
+  fatG: number
   /** Grams of dietary fiber. */
   fiberG: number
 }
 
-/** A single food with fixed nutrition per serving, e.g. "2% milk: 1 cup = 122 cal, 8.1 g protein, 0 g fiber". */
+/** The nutrients besides calories, which users can choose whether to track. */
+export type Macro = Exclude<keyof Nutrients, 'calories'>
+
+/** A single food with fixed nutrition per serving, e.g. "2% milk: 1 cup = 122 cal, 8.1 g protein, …". */
 export interface BasicFood extends Nutrients {
   id: string
   kind: 'basic'
@@ -102,6 +114,17 @@ export function getDb(): Promise<IDBPDatabase<GiveItTimeDB>> {
           const food = cursor.value
           if (food.kind === 'basic') {
             await cursor.update({ ...food, proteinG: food.proteinG ?? 0, fiberG: food.fiberG ?? 0 })
+          }
+          cursor = await cursor.continue()
+        }
+      }
+      if (oldVersion < 5) {
+        // Carbs and fat were added to basic foods; foods saved before then start at 0.
+        let cursor = await transaction.objectStore('foods').openCursor()
+        while (cursor) {
+          const food = cursor.value
+          if (food.kind === 'basic') {
+            await cursor.update({ ...food, carbsG: food.carbsG ?? 0, fatG: food.fatG ?? 0 })
           }
           cursor = await cursor.continue()
         }

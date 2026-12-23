@@ -4,6 +4,7 @@ const SETTINGS_KEY = 'app'
 
 export const defaultSettings: Settings = {
   weightUnit: 'lb',
+  untrackedMacros: [],
 }
 
 /** Loads saved settings, filling in defaults for anything not yet saved (e.g. settings added in a later version). */

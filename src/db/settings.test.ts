@@ -1,4 +1,5 @@
 import { resetDb } from '../test/resetDb'
+import type { Settings } from './db'
 import { defaultSettings, loadSettings, saveSettings } from './settings'
 
 beforeEach(resetDb)
@@ -9,7 +10,12 @@ describe('settings', () => {
   })
 
   it('loads what was saved', async () => {
-    await saveSettings({ weightUnit: 'kg' })
-    expect(await loadSettings()).toEqual({ weightUnit: 'kg' })
+    await saveSettings({ weightUnit: 'kg', untrackedMacros: ['fiberG'] })
+    expect(await loadSettings()).toEqual({ weightUnit: 'kg', untrackedMacros: ['fiberG'] })
+  })
+  it('fills in defaults for settings saved before they existed', async () => {
+    // Settings saved before macro tracking existed only had a weight unit.
+    await saveSettings({ weightUnit: 'kg' } as Settings)
+    expect(await loadSettings()).toEqual({ weightUnit: 'kg', untrackedMacros: [] })
   })
 })

@@ -1,23 +1,26 @@
 import type { Food, Ingredient, Nutrients, RecipeFood } from '../db/db'
+import type { MacroDefinition } from './macros'
 
 export type FoodsById = ReadonlyMap<string, Food>
 
-export const noNutrients: Nutrients = { calories: 0, proteinG: 0, fiberG: 0 }
+const nutrientKeys = ['calories', 'proteinG', 'carbsG', 'fatG', 'fiberG'] as const satisfies readonly (keyof Nutrients)[]
+
+function mapNutrients(value: (key: keyof Nutrients) => number): Nutrients {
+  return Object.fromEntries(nutrientKeys.map((key) => [key, value(key)])) as unknown as Nutrients
+}
+
+export const noNutrients: Nutrients = mapNutrients(() => 0)
 
 export function indexFoods(foods: Food[]): Map<string, Food> {
   return new Map(foods.map((food) => [food.id, food]))
 }
 
 export function addNutrients(a: Nutrients, b: Nutrients): Nutrients {
-  return { calories: a.calories + b.calories, proteinG: a.proteinG + b.proteinG, fiberG: a.fiberG + b.fiberG }
+  return mapNutrients((key) => a[key] + b[key])
 }
 
 export function scaleNutrients(nutrients: Nutrients, factor: number): Nutrients {
-  return {
-    calories: nutrients.calories * factor,
-    proteinG: nutrients.proteinG * factor,
-    fiberG: nutrients.fiberG * factor,
-  }
+  return mapNutrients((key) => nutrients[key] * factor)
 }
 
 /** How many of the food's units make up one serving. A recipe's unit is the serving itself. */
@@ -30,10 +33,7 @@ function servingAmount(food: Food): number {
  * `visiting` guards against cycles (the editor prevents them, but stored data shouldn't be able to hang the app).
  */
 export function nutrientsPerServing(food: Food, foodsById: FoodsById, visiting = new Set<string>()): Nutrients {
-  if (food.kind === 'basic') {
-    const { calories, proteinG, fiberG } = food
-    return { calories, proteinG, fiberG }
-  }
+  if (food.kind === 'basic') return mapNutrients((key) => food[key])
   if (visiting.has(food.id)) return noNutrients
   visiting.add(food.id)
   const total = food.ingredients.reduce(
@@ -72,9 +72,9 @@ export function formatGrams(grams: number): string {
   return `${Math.round(grams * 10) / 10} g`
 }
 
-/** e.g. "28.8 g protein · 9 g fiber" */
-export function formatProteinAndFiber({ proteinG, fiberG }: Nutrients): string {
-  return `${formatGrams(proteinG)} protein · ${formatGrams(fiberG)} fiber`
+/** Formats the given macros, e.g. "28.8 g protein · 61 g carbs". Empty when no macros are given. */
+export function formatMacros(nutrients: Nutrients, macros: MacroDefinition[]): string {
+  return macros.map(({ key, label }) => `${formatGrams(nutrients[key])} ${label.toLowerCase()}`).join(' · ')
 }
 
 /** Recipes that list the given food directly as an ingredient. */

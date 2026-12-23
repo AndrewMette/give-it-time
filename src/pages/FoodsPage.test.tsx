@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { BasicFood, RecipeFood } from '../db/db'
 import { listFoods, saveFood } from '../db/foods'
+import { defaultSettings, saveSettings } from '../db/settings'
 import { renderAppAt } from '../test/renderWithRouter'
 import { resetDb } from '../test/resetDb'
 
@@ -15,6 +16,8 @@ const banana: BasicFood = {
   servingUnit: '',
   calories: 105,
   proteinG: 1.3,
+  carbsG: 27,
+  fatG: 0.4,
   fiberG: 3.1,
 }
 const milk: BasicFood = {
@@ -25,6 +28,8 @@ const milk: BasicFood = {
   servingUnit: 'cup',
   calories: 122,
   proteinG: 8.1,
+  carbsG: 12,
+  fatG: 4.8,
   fiberG: 0,
 }
 const peanutButter: BasicFood = {
@@ -35,6 +40,8 @@ const peanutButter: BasicFood = {
   servingUnit: 'tbsp',
   calories: 190,
   proteinG: 7,
+  carbsG: 7,
+  fatG: 16,
   fiberG: 2,
 }
 const flax: BasicFood = {
@@ -45,6 +52,8 @@ const flax: BasicFood = {
   servingUnit: 'tbsp',
   calories: 37,
   proteinG: 1.3,
+  carbsG: 2,
+  fatG: 3,
   fiberG: 1.9,
 }
 const smoothie: RecipeFood = {
@@ -71,14 +80,19 @@ async function foodRow(name: string) {
   return row
 }
 
-async function fillNutrition(user: ReturnType<typeof userEvent.setup>, calories: string, protein: string, fiber: string) {
-  await user.type(screen.getByRole('spinbutton', { name: /Calories per serving/ }), calories)
-  await user.type(screen.getByRole('spinbutton', { name: /Protein/ }), protein)
-  await user.type(screen.getByRole('spinbutton', { name: /Fiber/ }), fiber)
+async function fillNutrition(
+  user: ReturnType<typeof userEvent.setup>,
+  values: { calories: string; protein?: string; carbs?: string; fat?: string; fiber?: string },
+) {
+  await user.type(screen.getByRole('spinbutton', { name: /Calories per serving/ }), values.calories)
+  const macros = { Protein: values.protein, Carbs: values.carbs, Fat: values.fat, Fiber: values.fiber }
+  for (const [name, value] of Object.entries(macros)) {
+    if (value) await user.type(screen.getByRole('spinbutton', { name }), value)
+  }
 }
 
 async function chooseIngredient(user: ReturnType<typeof userEvent.setup>, index: number, name: string, amount: string) {
-  await user.type(screen.getByRole('combobox', { name: `Ingredient ${index}` }), name)
+  await user.type(await screen.findByRole('combobox', { name: `Ingredient ${index}` }), name)
   await user.click(await screen.findByRole('option', { name }))
   await user.type(screen.getByRole('spinbutton', { name: `Amount ${index}` }), amount)
 }
@@ -96,11 +110,11 @@ describe('FoodsPage', () => {
     await user.click(await screen.findByRole('link', { name: 'Add food' }))
     await user.type(await screen.findByRole('textbox', { name: /Name/ }), '2% milk')
     await user.type(screen.getByRole('combobox', { name: 'Unit' }), 'cup')
-    await fillNutrition(user, '122', '8.1', '0')
+    await fillNutrition(user, { calories: '122', protein: '8.1', carbs: '12', fat: '4.8', fiber: '0' })
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/foods'))
-    expect(await foodRow('2% milk')).toHaveTextContent('1 cup · 122 cal8.1 g protein · 0 g fiber')
+    expect(await foodRow('2% milk')).toHaveTextContent('1 cup · 122 cal8.1 g protein · 12 g carbs · 4.8 g fat · 0 g fiber')
     const [saved] = await listFoods()
     expect(saved).toMatchObject({
       kind: 'basic',
@@ -109,6 +123,8 @@ describe('FoodsPage', () => {
       servingUnit: 'cup',
       calories: 122,
       proteinG: 8.1,
+      carbsG: 12,
+      fatG: 4.8,
       fiberG: 0,
     })
   })
@@ -118,24 +134,65 @@ describe('FoodsPage', () => {
     renderAppAt('/foods/new')
 
     await user.type(await screen.findByRole('textbox', { name: /Name/ }), 'Banana')
-    await fillNutrition(user, '105', '1.3', '3.1')
+    await fillNutrition(user, { calories: '105', protein: '1.3', carbs: '27', fat: '0.4', fiber: '3.1' })
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await foodRow('Banana')).toHaveTextContent('1 each · 105 cal1.3 g protein · 3.1 g fiber')
+    expect(await foodRow('Banana')).toHaveTextContent('1 each · 105 cal1.3 g protein · 27 g carbs · 0.4 g fat · 3.1 g fiber')
   })
 
-  it('requires a name, calories, protein and fiber before saving', async () => {
+  it('requires a name and calories before saving', async () => {
     const user = userEvent.setup()
     renderAppAt('/foods/new')
     const save = await screen.findByRole('button', { name: 'Save' })
     expect(save).toBeDisabled()
 
     await user.type(screen.getByRole('textbox', { name: /Name/ }), 'Water')
-    await user.type(screen.getByRole('spinbutton', { name: /Calories per serving/ }), '0')
-    await user.type(screen.getByRole('spinbutton', { name: /Protein/ }), '0')
     expect(save).toBeDisabled()
-    await user.type(screen.getByRole('spinbutton', { name: /Fiber/ }), '0')
+    await user.type(screen.getByRole('spinbutton', { name: /Calories per serving/ }), '0')
     expect(save).toBeEnabled()
+  })
+
+  it('saves macros left blank as 0', async () => {
+    const user = userEvent.setup()
+    renderAppAt('/foods/new')
+
+    await user.type(await screen.findByRole('textbox', { name: /Name/ }), 'Black coffee')
+    await fillNutrition(user, { calories: '2', protein: '0.3' })
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await foodRow('Black coffee')).toHaveTextContent('0.3 g protein · 0 g carbs · 0 g fat · 0 g fiber')
+    const [saved] = await listFoods()
+    expect(saved).toMatchObject({ calories: 2, proteinG: 0.3, carbsG: 0, fatG: 0, fiberG: 0 })
+  })
+
+  it('shows only tracked macros, and keeps the values of hidden ones when editing', async () => {
+    const user = userEvent.setup()
+    await saveSettings({ ...defaultSettings, untrackedMacros: ['carbsG', 'fiberG'] })
+    await seed(milk)
+    renderAppAt('/foods')
+
+    expect(await foodRow('2% milk')).toHaveTextContent('1 cup · 122 cal8.1 g protein · 4.8 g fat')
+    expect(await foodRow('2% milk')).not.toHaveTextContent('carbs')
+
+    await user.click(screen.getByRole('link', { name: /^2% milk/ }))
+    expect(await screen.findByRole('spinbutton', { name: 'Protein' })).toBeInTheDocument()
+    expect(screen.queryByRole('spinbutton', { name: 'Carbs' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('spinbutton', { name: 'Fiber' })).not.toBeInTheDocument()
+
+    const fat = screen.getByRole('spinbutton', { name: 'Fat' })
+    await user.clear(fat)
+    await user.type(fat, '5')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(async () => expect((await listFoods())[0]).toEqual({ ...milk, fatG: 5 }))
+  })
+
+  it('shows only calories when no macros are tracked', async () => {
+    await saveSettings({ ...defaultSettings, untrackedMacros: ['proteinG', 'carbsG', 'fatG', 'fiberG'] })
+    await seed(milk)
+    renderAppAt('/foods')
+
+    expect(await foodRow('2% milk')).toHaveTextContent(/^2% milk1 cup · 122 cal$/)
   })
 
   it('edits an existing food, which updates recipes that use it', async () => {
@@ -168,11 +225,11 @@ describe('FoodsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Add ingredient' }))
     await chooseIngredient(user, 4, 'Ground flax seed', '1')
 
-    expect(screen.getByText('Total: 705 cal · 28.8 g protein · 9 g fiber')).toBeInTheDocument()
+    expect(screen.getByText('Total: 705 cal · 28.8 g protein · 61 g carbs · 42.6 g fat · 9 g fiber')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/foods'))
-    expect(await foodRow('Smoothie')).toHaveTextContent('Recipe · 705 cal28.8 g protein · 9 g fiber')
+    expect(await foodRow('Smoothie')).toHaveTextContent('Recipe · 705 cal28.8 g protein · 61 g carbs · 42.6 g fat · 9 g fiber')
     const saved = (await listFoods()).find((food) => food.name === 'Smoothie')
     expect(saved).toMatchObject({
       kind: 'recipe',
@@ -197,8 +254,19 @@ describe('FoodsPage', () => {
     await user.type(servings, '4')
     await chooseIngredient(user, 1, 'Banana', '4')
 
-    expect(screen.getByText('Total: 420 cal · 5.2 g protein · 12.4 g fiber')).toBeInTheDocument()
-    expect(screen.getByText('Per serving: 105 cal · 1.3 g protein · 3.1 g fiber')).toBeInTheDocument()
+    expect(screen.getByText('Total: 420 cal · 5.2 g protein · 108 g carbs · 1.6 g fat · 12.4 g fiber')).toBeInTheDocument()
+    expect(screen.getByText('Per serving: 105 cal · 1.3 g protein · 27 g carbs · 0.4 g fat · 3.1 g fiber')).toBeInTheDocument()
+  })
+
+  it('totals only tracked macros in a recipe', async () => {
+    const user = userEvent.setup()
+    await saveSettings({ ...defaultSettings, untrackedMacros: ['proteinG', 'fatG'] })
+    await seed(banana)
+    renderAppAt('/foods/new-recipe')
+
+    await chooseIngredient(user, 1, 'Banana', '2')
+
+    expect(await screen.findByText('Total: 210 cal · 54 g carbs · 6.2 g fiber')).toBeInTheDocument()
   })
 
   it("doesn't offer a recipe as its own ingredient", async () => {
