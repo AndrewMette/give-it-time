@@ -25,3 +25,6 @@ dist-ssr
 
 coverage
 dev-dist
+
+# Claude Code project notes (kept local)
+CLAUDE.md
