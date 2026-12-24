@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderAppAt } from '../test/renderWithRouter'
 import { resetDb } from '../test/resetDb'
@@ -8,7 +8,7 @@ beforeEach(resetDb)
 describe('AppLayout', () => {
   it('renders the home page by default', async () => {
     renderAppAt('/')
-    expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Calories' })).toBeInTheDocument()
   })
 
   it('navigates between pages with the bottom navigation', async () => {
@@ -29,6 +29,13 @@ describe('AppLayout', () => {
 
     expect(router.state.location.pathname).toBe('/settings')
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+  })
+
+  it('shows Calories first and Exercises to its right', async () => {
+    renderAppAt('/')
+    const nav = await screen.findByRole('navigation')
+    const labels = (await within(nav).findAllByRole('link')).map((link) => link.textContent)
+    expect(labels).toEqual(['Calories', 'Exercises', 'Weight', 'Trends', 'Foods', 'Settings'])
   })
 
   it('shows a not-found page for unknown routes', async () => {

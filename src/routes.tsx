@@ -1,11 +1,11 @@
 import type { ReactElement } from 'react'
 import type { RouteObject } from 'react-router'
 import FitnessCenterIcon from '@mui/icons-material/FitnessCenter'
+import LunchDiningIcon from '@mui/icons-material/LunchDining'
 import MonitorWeightIcon from '@mui/icons-material/MonitorWeight'
 import RestaurantIcon from '@mui/icons-material/Restaurant'
 import SettingsIcon from '@mui/icons-material/Settings'
 import ShowChartIcon from '@mui/icons-material/ShowChart'
-import TodayIcon from '@mui/icons-material/Today'
 import AppLayout from './components/AppLayout'
 import CaloriesPage from './pages/CaloriesPage'
 import ExercisesPage from './pages/ExercisesPage'
@@ -27,11 +27,11 @@ export interface NavItem {
 
 /** Top-level destinations shown in the bottom navigation, in display order. */
 export const navItems: NavItem[] = [
-  { path: '/', label: 'Today', icon: <TodayIcon />, childPaths: ['/log-food'] },
+  { path: '/', label: 'Calories', icon: <LunchDiningIcon />, childPaths: ['/log-food'] },
+  { path: '/exercises', label: 'Exercises', icon: <FitnessCenterIcon /> },
   { path: '/weight', label: 'Weight', icon: <MonitorWeightIcon /> },
   { path: '/trends', label: 'Trends', icon: <ShowChartIcon /> },
   { path: '/foods', label: 'Foods', icon: <RestaurantIcon /> },
-  { path: '/exercises', label: 'Exercises', icon: <FitnessCenterIcon /> },
   { path: '/settings', label: 'Settings', icon: <SettingsIcon /> },
 ]
 

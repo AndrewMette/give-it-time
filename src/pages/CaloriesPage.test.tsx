@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { todayIso } from '../dates'
+import { addDays, todayIso } from '../dates'
 import type { BasicFood, RecipeFood } from '../db/db'
 import { listFoodLogEntries, saveFoodLogEntry } from '../db/foodLog'
 import { saveFood } from '../db/foods'
@@ -158,9 +158,58 @@ describe('CaloriesPage', () => {
     expect(screen.getByLabelText('Calories eaten')).toHaveTextContent('190 cal')
   })
 
-  it('keeps the Today tab selected while logging food', async () => {
+  it('keeps the Calories tab selected while logging food', async () => {
     renderAppAt('/log-food')
-    const today = await screen.findByRole('link', { name: 'Today' })
-    expect(today).toHaveClass('Mui-selected')
+    expect(await screen.findByRole('link', { name: 'Calories' })).toHaveClass('Mui-selected')
+  })
+
+  it('starts on today and cannot go into the future', async () => {
+    renderAppAt('/')
+    expect(await screen.findByLabelText('Date')).toHaveValue(todayIso())
+    expect(screen.getByText('Today')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next day' })).toBeDisabled()
+  })
+
+  it('logs forgotten food on a previous day without touching today', async () => {
+    const user = userEvent.setup()
+    const yesterday = addDays(todayIso(), -1)
+    await saveFood(banana)
+    const { router } = renderAppAt('/')
+
+    await user.click(await screen.findByRole('button', { name: 'Previous day' }))
+    expect(router.state.location.search).toBe(`?date=${yesterday}`)
+    expect(screen.getByLabelText('Date')).toHaveValue(yesterday)
+    expect(await screen.findByText('Nothing logged for this day.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Log food' }))
+    await chooseFood(user, 'Banana')
+    await user.click(screen.getByRole('button', { name: 'Log' }))
+
+    // Back on the same past day, with the entry saved under it.
+    await waitFor(() => expect(router.state.location.search).toBe(`?date=${yesterday}`))
+    expect(await entryRow('Banana')).toBeInTheDocument()
+    expect((await listFoodLogEntries(yesterday)).map((e) => e.name)).toEqual(['Banana'])
+    expect(await listFoodLogEntries(todayIso())).toEqual([])
+
+    await user.click(screen.getByRole('button', { name: 'Back to today' }))
+    expect(router.state.location.search).toBe('')
+    expect(await screen.findByText('Nothing logged yet today.')).toBeInTheDocument()
+  })
+
+  it('jumps to a date typed into the date field', async () => {
+    const lastWeek = addDays(todayIso(), -7)
+    await saveFoodLogEntry({ id: 'e1', date: lastWeek, name: 'Latte', loggedAt: 1, calories: 190, proteinG: 12, carbsG: 0, fatG: 0, fiberG: 0 })
+    renderAppAt('/')
+
+    fireEvent.change(await screen.findByLabelText('Date'), { target: { value: lastWeek } })
+    expect(await entryRow('Latte')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['a future date', () => addDays(todayIso(), 1)],
+    ['an invalid date', () => '2026-02-30'],
+  ])('shows today for %s in the URL', async (_, date) => {
+    renderAppAt(`/?date=${date()}`)
+    expect(await screen.findByLabelText('Date')).toHaveValue(todayIso())
   })
 })

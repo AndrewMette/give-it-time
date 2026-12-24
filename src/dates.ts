@@ -13,6 +13,19 @@ export function todayIso(): IsoDate {
   return toIsoDate(new Date())
 }
 
+/** Whether a string is a real calendar date in IsoDate form, e.g. "2026-12-22" (but not "2026-02-30"). */
+export function isIsoDate(value: string): value is IsoDate {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const [year, month, day] = value.split('-').map(Number)
+  return toIsoDate(new Date(year, month - 1, day)) === value
+}
+
+/** The date `days` days after `isoDate` (negative for earlier), counting calendar days in local time. */
+export function addDays(isoDate: IsoDate, days: number): IsoDate {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  return toIsoDate(new Date(year, month - 1, day + days))
+}
+
 const displayFormat = new Intl.DateTimeFormat(undefined, {
   weekday: 'short',
   month: 'short',

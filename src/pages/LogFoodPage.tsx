@@ -10,9 +10,10 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import MacroFields from '../components/foods/MacroFields'
 import { initialMacroValues, macroValuesValid } from '../components/foods/macroValues'
-import { todayIso } from '../dates'
+import { formatIsoDate } from '../dates'
 import type { Food, FoodLogEntry, Macro, Nutrients } from '../db/db'
 import { saveFoodLogEntry } from '../db/foodLog'
+import { caloriesPath, useLogDate } from '../foods/logDate'
 import { trackedMacros } from '../foods/macros'
 import {
   describeServing,
@@ -40,6 +41,7 @@ export default function LogFoodPage() {
 
 function LogFoodForm({ foods }: { foods: Food[] }) {
   const navigate = useNavigate()
+  const { date, isToday } = useLogDate()
   const macros = trackedMacros(useSettings().settings)
   const foodsById = useMemo(() => indexFoods(foods), [foods])
   const [mode, setMode] = useState<Mode>(foods.length > 0 ? 'saved' : 'other')
@@ -78,7 +80,7 @@ function LogFoodForm({ foods }: { foods: Food[] }) {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!isValid) return
-    const base = { id: crypto.randomUUID(), date: todayIso(), loggedAt: Date.now() }
+    const base = { id: crypto.randomUUID(), date, loggedAt: Date.now() }
     const entry: FoodLogEntry =
       mode === 'saved' && food && savedNutrients
         ? { ...base, ...savedNutrients, name: food.name, foodId: food.id, amount: amountValue, unit: unitLabel(food) }
@@ -86,7 +88,7 @@ function LogFoodForm({ foods }: { foods: Food[] }) {
     setSaving(true)
     try {
       await saveFoodLogEntry(entry)
-      navigate('/')
+      navigate(caloriesPath(date))
     } finally {
       setSaving(false)
     }
@@ -94,9 +96,12 @@ function LogFoodForm({ foods }: { foods: Food[] }) {
 
   return (
     <Stack component="form" spacing={3} onSubmit={handleSubmit} noValidate>
-      <Typography variant="h5" component="h1">
-        Log food
-      </Typography>
+      <Stack spacing={0.5}>
+        <Typography variant="h5" component="h1">
+          Log food
+        </Typography>
+        <Typography color="text.secondary">{isToday ? `Today, ${formatIsoDate(date)}` : formatIsoDate(date)}</Typography>
+      </Stack>
       <ToggleButtonGroup
         aria-label="What to log"
         exclusive
@@ -172,7 +177,7 @@ function LogFoodForm({ foods }: { foods: Food[] }) {
       )}
 
       <Stack direction="row" spacing={2}>
-        <Button component={Link} to="/" variant="outlined" size="large" sx={{ flex: 1 }}>
+        <Button component={Link} to={caloriesPath(date)} variant="outlined" size="large" sx={{ flex: 1 }}>
           Cancel
         </Button>
         <Button type="submit" variant="contained" size="large" disabled={!isValid || saving} sx={{ flex: 1 }}>
