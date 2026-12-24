@@ -1,6 +1,8 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { addDays, todayIso } from '../dates'
+import { saveExerciseLogEntry } from '../db/exerciseLog'
+import { saveFoodLogEntry } from '../db/foodLog'
 import { defaultSettings, saveSettings } from '../db/settings'
 import { saveWeightEntry } from '../db/weightEntries'
 import { renderAppAt } from '../test/renderWithRouter'
@@ -10,11 +12,47 @@ beforeEach(resetDb)
 
 const daysAgo = (days: number) => addDays(todayIso(), -days)
 
+function logFood(date: string, calories: number) {
+  return saveFoodLogEntry({ id: `${date}-${calories}`, date, name: 'Food', loggedAt: 1, calories, proteinG: 0, carbsG: 0, fatG: 0, fiberG: 0 })
+}
+
 describe('TrendsPage', () => {
-  it('asks for more weights until there are two', async () => {
+  it('asks for more weights or food logged until there is something to chart', async () => {
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
+    // Today's food doesn't count: the day isn't over.
+    await logFood(todayIso(), 500)
     renderAppAt('/trends')
     expect(await screen.findByText(/Record at least two weights/)).toBeInTheDocument()
+  })
+
+  it('charts net calories for complete days alongside weight', async () => {
+    await saveWeightEntry({ date: daysAgo(10), weightKg: 80 })
+    await saveWeightEntry({ date: todayIso(), weightKg: 79 })
+    await logFood(daysAgo(3), 2000)
+    await logFood(daysAgo(2), 1800)
+    await saveExerciseLogEntry({ id: 'walk', date: daysAgo(2), activity: 'other', label: 'Walk', minutes: 0, caloriesBurned: 400, loggedAt: 1 })
+    await logFood(todayIso(), 600)
+    renderAppAt('/trends')
+
+    // (2000 + 1400) ÷ 2; today is left out.
+    expect(await screen.findByLabelText('Average net calories')).toHaveTextContent('1700 cal net per day on average · 2 days logged')
+    expect(screen.getByLabelText('Weight change')).toHaveTextContent('−2.2 lb')
+    expect(screen.getByText('Weight (lb)')).toBeInTheDocument()
+    expect(screen.getByText('Net calories (7-day avg)')).toBeInTheDocument()
+    expect(document.querySelectorAll('.MuiLineChart-line')).toHaveLength(2)
+    // Marks for the two weigh-ins; the calorie average is a line without them.
+    expect(document.querySelectorAll('.MuiLineChart-mark')).toHaveLength(2)
+  })
+
+  it('charts net calories with only one weight', async () => {
+    await saveWeightEntry({ date: todayIso(), weightKg: 80 })
+    await logFood(daysAgo(1), 2100)
+    renderAppAt('/trends')
+
+    expect(await screen.findByLabelText('Average net calories')).toHaveTextContent('2100 cal')
+    expect(screen.queryByText(/Record at least two weights/)).not.toBeInTheDocument()
+    // One weigh-in and a lone day of calories, each needing a mark to be seen.
+    expect(document.querySelectorAll('.MuiLineChart-mark')).toHaveLength(2)
   })
 
   it('charts weight and shows the change over the last 3 months by default', async () => {
@@ -55,6 +93,6 @@ describe('TrendsPage', () => {
     renderAppAt('/trends')
 
     await user.click(await screen.findByRole('button', { name: '1M' }))
-    expect(screen.getByText('No weights recorded in this time range.')).toBeInTheDocument()
+    expect(screen.getByText('Nothing recorded in this time range.')).toBeInTheDocument()
   })
 })

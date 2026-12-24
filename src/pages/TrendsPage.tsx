@@ -7,13 +7,21 @@ import { LineChart } from '@mui/x-charts/LineChart'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { addDays, formatIsoDate, todayIso, toIsoDate } from '../dates'
+import { listDailyNetCalories, type DailyNetCalories } from '../db/dailyCalories'
 import type { IsoDate, WeightEntry } from '../db/db'
 import { listWeightEntries } from '../db/weightEntries'
+import { formatCalories } from '../foods/nutrition'
 import { useSettings } from '../settings/SettingsContext'
-import { primaryColors } from '../theme'
+import { accentColors, primaryColors } from '../theme'
+import { rollingAverage } from '../trends/rollingAverage'
 import { formatWeight, fromKg } from '../units'
 
 type Range = '1m' | '3m' | '6m' | '1y' | 'all'
+
+/** Daily net calories swing too much to read next to weight, so the chart shows a weekly average. */
+const AVERAGE_DAYS = 7
+/** The calorie axis spans at least this much, so ordinary week-to-week wobble doesn't fill the chart. */
+const MIN_CALORIE_SPAN = 1000
 
 const ranges: { value: Range; label: string; days?: number }[] = [
   { value: '1m', label: '1M', days: 30 },
@@ -40,18 +48,37 @@ function formatChange(changeKg: number, unit: Parameters<typeof formatWeight>[1]
   return `${sign}${Math.abs(rounded).toFixed(1)} ${unit}`
 }
 
+interface TrendData {
+  weights: WeightEntry[]
+  /** Complete days only: today is left out, since its net calories are still changing. */
+  calories: DailyNetCalories[]
+  /** The `AVERAGE_DAYS`-day average net calories for each day, from all complete days (so windows reach before a range). */
+  averages: { date: IsoDate; value: number }[]
+}
+
+async function loadTrends(): Promise<TrendData> {
+  const [weights, allCalories] = await Promise.all([listWeightEntries(), listDailyNetCalories()])
+  const today = todayIso()
+  const calories = allCalories.filter((day) => day.date < today)
+  const averages = rollingAverage(
+    calories.map((day) => ({ date: day.date, value: day.net })),
+    AVERAGE_DAYS,
+  )
+  return { weights, calories, averages }
+}
+
 export default function TrendsPage() {
   const { weightUnit } = useSettings().settings
   const { mode, systemMode } = useColorScheme()
-  // The chart draws with SVG attributes, which can't use the theme's CSS variables, so pass the current scheme's color.
-  const lineColor = primaryColors[(mode === 'system' ? systemMode : mode) ?? 'light']
-  const [entries, setEntries] = useState<WeightEntry[] | null>(null)
+  // The chart draws with SVG attributes, which can't use the theme's CSS variables, so pass the current scheme's colors.
+  const scheme = (mode === 'system' ? systemMode : mode) ?? 'light'
+  const [data, setData] = useState<TrendData | null>(null)
   const [range, setRange] = useState<Range>('3m')
 
   useEffect(() => {
     let cancelled = false
-    listWeightEntries().then((loaded) => {
-      if (!cancelled) setEntries(loaded)
+    loadTrends().then((loaded) => {
+      if (!cancelled) setData(loaded)
     })
     return () => {
       cancelled = true
@@ -60,12 +87,28 @@ export default function TrendsPage() {
 
   const days = ranges.find((option) => option.value === range)?.days
   const from = days === undefined ? undefined : addDays(todayIso(), -days)
-  const visible = (entries ?? []).filter((entry) => from === undefined || entry.date >= from)
+  const inRange = (date: IsoDate) => from === undefined || date >= from
+  const visible = (data?.weights ?? []).filter((entry) => inRange(entry.date))
+  const visibleCalories = (data?.calories ?? []).filter((day) => inRange(day.date))
+  const visibleAverages = (data?.averages ?? []).filter((day) => inRange(day.date))
   const values = visible.map((entry) => fromKg(entry.weightKg, weightUnit))
   const first = visible.at(0)
   const last = visible.at(-1)
-  // Pad the y-axis so the line doesn't hug the top and bottom edges.
+  // Pad the weight axis so the line doesn't hug the top and bottom edges.
   const padding = Math.max((Math.max(...values) - Math.min(...values)) * 0.15, 1)
+  const averageValues = visibleAverages.map((day) => day.value)
+  const calorieRange = Math.max(...averageValues) - Math.min(...averageValues)
+  const caloriePadding = Math.max(calorieRange * 0.15, (MIN_CALORIE_SPAN - calorieRange) / 2)
+  const averageNet = visibleCalories.reduce((sum, day) => sum + day.net, 0) / visibleCalories.length
+
+  // Both lines share the x-axis, so each date with either value gets a point, and the other series is null there.
+  const dates = [...new Set([...visible.map((entry) => entry.date), ...visibleAverages.map((day) => day.date)])].sort()
+  const weightByDate = new Map(visible.map((entry) => [entry.date, fromKg(entry.weightKg, weightUnit)]))
+  const averageByDate = new Map(visibleAverages.map((day) => [day.date, day.value]))
+  const weightData = dates.map((date) => weightByDate.get(date) ?? null)
+  const averageData = dates.map((date) => averageByDate.get(date) ?? null)
+  // A week with nothing logged breaks the calorie line, so a lone stretch of a day needs a mark to show.
+  const isolated = (index: number) => averageData[index - 1] == null && averageData[index + 1] == null
 
   return (
     <Stack spacing={3}>
@@ -73,15 +116,16 @@ export default function TrendsPage() {
         Trends
       </Typography>
 
-      {entries && entries.length < 2 ? (
+      {data && data.weights.length < 2 && data.calories.length === 0 ? (
         <Typography color="text.secondary">
-          Record at least two weights on the <Link to="/weight">Weight</Link> page to see a trend.
+          Record at least two weights on the <Link to="/weight">Weight</Link> page, or log food on the{' '}
+          <Link to="/">Calories</Link> page, to see a trend.
         </Typography>
       ) : (
-        entries && (
+        data && (
           <Stack spacing={2}>
             <Typography variant="h6" component="h2">
-              Weight
+              Weight and net calories
             </Typography>
             <ToggleButtonGroup
               aria-label="Time range"
@@ -98,22 +142,32 @@ export default function TrendsPage() {
               ))}
             </ToggleButtonGroup>
 
-            {first && last ? (
+            {dates.length > 0 ? (
               <>
-                <Typography aria-label="Weight change">
-                  <strong>{formatChange(last.weightKg - first.weightKg, weightUnit)}</strong>{' '}
-                  <Typography component="span" color="text.secondary">
-                    since {formatIsoDate(first.date)} · now {formatWeight(last.weightKg, weightUnit)}
+                {first && last && (
+                  <Typography aria-label="Weight change">
+                    <strong>{formatChange(last.weightKg - first.weightKg, weightUnit)}</strong>{' '}
+                    <Typography component="span" color="text.secondary">
+                      since {formatIsoDate(first.date)} · now {formatWeight(last.weightKg, weightUnit)}
+                    </Typography>
                   </Typography>
-                </Typography>
+                )}
+                {visibleCalories.length > 0 && (
+                  <Typography aria-label="Average net calories">
+                    <strong>{formatCalories(averageNet)}</strong>{' '}
+                    <Typography component="span" color="text.secondary">
+                      net per day on average · {visibleCalories.length}{' '}
+                      {visibleCalories.length === 1 ? 'day' : 'days'} logged
+                    </Typography>
+                  </Typography>
+                )}
                 <LineChart
                   height={468}
-                  hideLegend
                   grid={{ horizontal: true }}
-                  margin={{ left: 0, right: 8 }}
+                  margin={{ left: 0, right: 0 }}
                   xAxis={[
                     {
-                      data: visible.map((entry) => toLocalDate(entry.date)),
+                      data: dates.map(toLocalDate),
                       scaleType: 'time',
                       // Short dates on the axis; the full date in the tooltip.
                       valueFormatter: (date: Date, context) =>
@@ -122,26 +176,51 @@ export default function TrendsPage() {
                   ]}
                   yAxis={[
                     {
-                      min: Math.floor(Math.min(...values) - padding),
-                      max: Math.ceil(Math.max(...values) + padding),
+                      id: 'weight',
+                      position: 'left',
+                      ...(values.length > 0 && {
+                        min: Math.floor(Math.min(...values) - padding),
+                        max: Math.ceil(Math.max(...values) + padding),
+                      }),
                       width: 44,
+                    },
+                    {
+                      id: 'calories',
+                      position: 'right',
+                      ...(averageValues.length > 0 && {
+                        min: Math.floor((Math.min(...averageValues) - caloriePadding) / 100) * 100,
+                        max: Math.ceil((Math.max(...averageValues) + caloriePadding) / 100) * 100,
+                      }),
+                      width: 48,
                     },
                   ]}
                   series={[
                     {
-                      data: values,
-                      label: 'Weight',
-                      color: lineColor,
+                      data: weightData,
+                      yAxisId: 'weight',
+                      label: `Weight (${weightUnit})`,
+                      color: primaryColors[scheme],
                       curve: 'linear',
+                      // Weigh-ins are usually a few days apart, so bridge the days between them.
+                      connectNulls: true,
                       // Points help with a few weigh-ins but clutter the line with many.
                       showMark: visible.length <= 31,
-                      valueFormatter: (value) => (value === null ? '' : `${value.toFixed(1)} ${weightUnit}`),
+                      valueFormatter: (value) => (value === null ? null : `${value.toFixed(1)} ${weightUnit}`),
+                    },
+                    {
+                      data: averageData,
+                      yAxisId: 'calories',
+                      label: (location) => (location === 'legend' ? 'Net calories (7-day avg)' : 'Net calories, 7-day average'),
+                      color: accentColors[scheme],
+                      curve: 'linear',
+                      showMark: ({ index }) => isolated(index),
+                      valueFormatter: (value) => (value === null ? null : formatCalories(value)),
                     },
                   ]}
                 />
               </>
             ) : (
-              <Typography color="text.secondary">No weights recorded in this time range.</Typography>
+              <Typography color="text.secondary">Nothing recorded in this time range.</Typography>
             )}
           </Stack>
         )
