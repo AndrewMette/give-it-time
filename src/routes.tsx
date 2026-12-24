@@ -14,7 +14,6 @@ import FoodsPage from './pages/FoodsPage'
 import LogFoodPage from './pages/LogFoodPage'
 import NotFoundPage from './pages/NotFoundPage'
 import SettingsPage from './pages/SettingsPage'
-import TrendsPage from './pages/TrendsPage'
 import WeightPage from './pages/WeightPage'
 
 export interface NavItem {
@@ -43,7 +42,8 @@ export const routes: RouteObject[] = [
       { index: true, element: <CaloriesPage /> },
       { path: 'log-food', element: <LogFoodPage /> },
       { path: 'weight', element: <WeightPage /> },
-      { path: 'trends', element: <TrendsPage /> },
+      // Loaded on first visit: the charting library is large and only this page uses it.
+      { path: 'trends', lazy: async () => ({ Component: (await import('./pages/TrendsPage')).default }) },
       { path: 'foods', element: <FoodsPage /> },
       { path: 'foods/new', element: <FoodEditorPage kind="basic" /> },
       { path: 'foods/new-recipe', element: <FoodEditorPage kind="recipe" /> },
