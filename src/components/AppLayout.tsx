@@ -4,20 +4,24 @@ import Box from '@mui/material/Box'
 import Container from '@mui/material/Container'
 import Paper from '@mui/material/Paper'
 import { Link, Outlet, useLocation } from 'react-router'
-import { navItems } from '../routes'
+import { datedPath, useLogDate } from '../logDate'
+import { navItems, type NavItem } from '../routes'
 
 /** Matches the current pathname to a nav item, treating nested paths (e.g. /foods/123) and `childPaths` as their parent. */
-function activeNavPath(pathname: string): string | false {
-  const match = navItems.find(
+function activeNavItem(pathname: string): NavItem | undefined {
+  return navItems.find(
     (item) =>
       item.childPaths?.includes(pathname) ||
       (item.path === '/' ? pathname === '/' : pathname === item.path || pathname.startsWith(`${item.path}/`)),
   )
-  return match?.path ?? false
 }
 
 export default function AppLayout() {
   const { pathname } = useLocation()
+  const { date } = useLogDate()
+  const active = activeNavItem(pathname)
+  // From one dated tab to another (e.g. Calories ↔ Exercises), stay on the same day; other tabs start fresh.
+  const linkFor = (item: NavItem) => (active?.dated && item.dated ? datedPath(item.path, date) : item.path)
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh' }}>
@@ -34,12 +38,12 @@ export default function AppLayout() {
         elevation={3}
         sx={{ position: 'sticky', bottom: 0, pb: 'env(safe-area-inset-bottom)' }}
       >
-        <BottomNavigation showLabels value={activeNavPath(pathname)}>
+        <BottomNavigation showLabels value={active?.path ?? false}>
           {navItems.map((item) => (
             <BottomNavigationAction
               key={item.path}
               component={Link}
-              to={item.path}
+              to={linkFor(item)}
               value={item.path}
               label={item.label}
               icon={item.icon}
