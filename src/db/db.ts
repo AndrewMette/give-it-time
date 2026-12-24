@@ -2,7 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { WeightUnit } from '../units'
 
 export const DB_NAME = 'give-it-time'
-export const DB_VERSION = 5
+export const DB_VERSION = 6
 
 /** An ISO calendar date, e.g. "2026-12-22". */
 export type IsoDate = string
@@ -70,6 +70,24 @@ export interface RecipeFood {
 
 export type Food = BasicFood | RecipeFood
 
+/**
+ * Something the user ate. Its nutrients are the totals for the amount eaten, copied when it was logged,
+ * so later edits to (or deletion of) the food don't change what was recorded.
+ */
+export interface FoodLogEntry extends Nutrients {
+  id: string
+  date: IsoDate
+  name: string
+  /** The saved food this came from; absent for a one-off item entered by hand. */
+  foodId?: string
+  /** How much was eaten, in `unit`s. Absent for a one-off item. */
+  amount?: number
+  /** e.g. "cup", "each" or "servings" (see `unitLabel`). Absent for a one-off item. */
+  unit?: string
+  /** Epoch milliseconds, used to list a day's entries in the order they were logged. */
+  loggedAt: number
+}
+
 export interface GiveItTimeDB extends DBSchema {
   weightEntries: {
     key: string
@@ -79,6 +97,11 @@ export interface GiveItTimeDB extends DBSchema {
   foods: {
     key: string
     value: Food
+  }
+  foodLog: {
+    key: string
+    value: FoodLogEntry
+    indexes: { byDate: IsoDate }
   }
   /** Holds a single record under SETTINGS_KEY. */
   settings: {
@@ -128,6 +151,10 @@ export function getDb(): Promise<IDBPDatabase<GiveItTimeDB>> {
           }
           cursor = await cursor.continue()
         }
+      }
+      if (oldVersion < 6) {
+        const foodLog = db.createObjectStore('foodLog', { keyPath: 'id' })
+        foodLog.createIndex('byDate', 'date')
       }
     },
   })

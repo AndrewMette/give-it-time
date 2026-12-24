@@ -1,0 +1,166 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { todayIso } from '../dates'
+import type { BasicFood, RecipeFood } from '../db/db'
+import { listFoodLogEntries, saveFoodLogEntry } from '../db/foodLog'
+import { saveFood } from '../db/foods'
+import { defaultSettings, saveSettings } from '../db/settings'
+import { renderAppAt } from '../test/renderWithRouter'
+import { resetDb } from '../test/resetDb'
+
+beforeEach(resetDb)
+
+const peanutButter: BasicFood = {
+  id: 'pb',
+  kind: 'basic',
+  name: 'Peanut butter',
+  servingAmount: 2,
+  servingUnit: 'tbsp',
+  calories: 190,
+  proteinG: 7,
+  carbsG: 7,
+  fatG: 16,
+  fiberG: 2,
+}
+const banana: BasicFood = {
+  id: 'banana',
+  kind: 'basic',
+  name: 'Banana',
+  servingAmount: 1,
+  servingUnit: '',
+  calories: 105,
+  proteinG: 1.3,
+  carbsG: 27,
+  fatG: 0.4,
+  fiberG: 3.1,
+}
+const snack: RecipeFood = {
+  id: 'snack',
+  kind: 'recipe',
+  name: 'PB banana',
+  servings: 2,
+  ingredients: [
+    { foodId: 'banana', amount: 2 },
+    { foodId: 'pb', amount: 2 },
+  ],
+}
+
+async function entryRow(name: string) {
+  const list = await screen.findByRole('list', { name: 'Foods eaten' })
+  const row = within(list)
+    .getAllByRole('listitem')
+    .find((item) => within(item).queryByText(name, { exact: true }))
+  if (!row) throw new Error(`No row for ${name}`)
+  return row
+}
+
+async function chooseFood(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.type(await screen.findByRole('combobox', { name: 'Food' }), name)
+  await user.click(await screen.findByRole('option', { name }))
+}
+
+describe('CaloriesPage', () => {
+  it('shows an empty day', async () => {
+    renderAppAt('/')
+    expect(await screen.findByText('Nothing logged yet today.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Calories eaten')).toHaveTextContent('0 cal')
+  })
+
+  it('logs an amount of a saved food', async () => {
+    const user = userEvent.setup()
+    await saveFood(peanutButter)
+    const { router } = renderAppAt('/')
+
+    await user.click(await screen.findByRole('link', { name: 'Log food' }))
+    await chooseFood(user, 'Peanut butter')
+    const amount = screen.getByRole('spinbutton', { name: 'Amount' })
+    expect(amount).toHaveValue(2)
+    await user.clear(amount)
+    await user.type(amount, '3')
+    expect(screen.getByText('285 cal · 10.5 g protein · 10.5 g carbs · 24 g fat · 3 g fiber')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Log' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    expect(await entryRow('Peanut butter')).toHaveTextContent('3 tbsp · 285 cal10.5 g protein · 10.5 g carbs · 24 g fat · 3 g fiber')
+    expect(screen.getByLabelText('Calories eaten')).toHaveTextContent('285 cal')
+    const [saved] = await listFoodLogEntries(todayIso())
+    expect(saved).toMatchObject({ foodId: 'pb', amount: 3, unit: 'tbsp', calories: 285 })
+  })
+
+  it('logs a serving of a recipe and totals the day', async () => {
+    const user = userEvent.setup()
+    await saveFood(banana)
+    await saveFood(peanutButter)
+    await saveFood(snack)
+    renderAppAt('/log-food')
+
+    await chooseFood(user, 'PB banana')
+    await user.click(screen.getByRole('button', { name: 'Log' }))
+    expect(await entryRow('PB banana')).toHaveTextContent('1 serving · 200 cal')
+
+    await user.click(screen.getByRole('link', { name: 'Log food' }))
+    await chooseFood(user, 'Banana')
+    await user.click(screen.getByRole('button', { name: 'Log' }))
+    expect(await entryRow('Banana')).toHaveTextContent('1 each · 105 cal')
+    expect(screen.getByLabelText('Calories eaten')).toHaveTextContent('305 cal')
+    expect(screen.getByLabelText('Macros eaten')).toHaveTextContent('6.1 g protein · 57.5 g carbs · 8.8 g fat · 7.2 g fiber')
+  })
+
+  it('logs an item that is not a saved food, with only tracked macros and blanks as 0', async () => {
+    const user = userEvent.setup()
+    await saveSettings({ ...defaultSettings, untrackedMacros: ['fiberG'] })
+    renderAppAt('/log-food')
+
+    // With no saved foods, the form starts on "Other item".
+    await user.type(await screen.findByRole('textbox', { name: /Name/ }), 'Latte')
+    await user.type(screen.getByRole('spinbutton', { name: /Calories/ }), '190')
+    await user.type(screen.getByRole('spinbutton', { name: 'Protein' }), '12')
+    expect(screen.queryByRole('spinbutton', { name: 'Fiber' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Log' }))
+
+    expect(await entryRow('Latte')).toHaveTextContent('190 cal12 g protein · 0 g carbs · 0 g fat')
+    const [saved] = await listFoodLogEntries(todayIso())
+    expect(saved).toMatchObject({ name: 'Latte', calories: 190, proteinG: 12, carbsG: 0, fatG: 0, fiberG: 0 })
+    expect(saved.foodId).toBeUndefined()
+  })
+
+  it('keeps what was logged when the food is later changed', async () => {
+    await saveFood(banana)
+    await saveFoodLogEntry({
+      id: 'e1',
+      date: todayIso(),
+      name: 'Banana',
+      foodId: 'banana',
+      amount: 1,
+      unit: 'each',
+      loggedAt: 1,
+      calories: 105,
+      proteinG: 1.3,
+      carbsG: 27,
+      fatG: 0.4,
+      fiberG: 3.1,
+    })
+    await saveFood({ ...banana, calories: 999 })
+    renderAppAt('/')
+    expect(await entryRow('Banana')).toHaveTextContent('105 cal')
+  })
+
+  it('deletes an entry and can undo it', async () => {
+    const user = userEvent.setup()
+    await saveFoodLogEntry({ id: 'e1', date: todayIso(), name: 'Latte', loggedAt: 1, calories: 190, proteinG: 12, carbsG: 0, fatG: 0, fiberG: 0 })
+    renderAppAt('/')
+
+    await user.click(within(await entryRow('Latte')).getByRole('button', { name: 'Delete Latte' }))
+    expect(await screen.findByText('Nothing logged yet today.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await entryRow('Latte')).toBeInTheDocument()
+    expect(screen.getByLabelText('Calories eaten')).toHaveTextContent('190 cal')
+  })
+
+  it('keeps the Today tab selected while logging food', async () => {
+    renderAppAt('/log-food')
+    const today = await screen.findByRole('link', { name: 'Today' })
+    expect(today).toHaveClass('Mui-selected')
+  })
+})

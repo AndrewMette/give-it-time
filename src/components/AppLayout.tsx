@@ -6,10 +6,12 @@ import Paper from '@mui/material/Paper'
 import { Link, Outlet, useLocation } from 'react-router'
 import { navItems } from '../routes'
 
-/** Matches the current pathname to a nav item, treating nested paths (e.g. /foods/123) as their parent. */
+/** Matches the current pathname to a nav item, treating nested paths (e.g. /foods/123) and `childPaths` as their parent. */
 function activeNavPath(pathname: string): string | false {
-  const match = navItems.find((item) =>
-    item.path === '/' ? pathname === '/' : pathname === item.path || pathname.startsWith(`${item.path}/`),
+  const match = navItems.find(
+    (item) =>
+      item.childPaths?.includes(pathname) ||
+      (item.path === '/' ? pathname === '/' : pathname === item.path || pathname.startsWith(`${item.path}/`)),
   )
   return match?.path ?? false
 }

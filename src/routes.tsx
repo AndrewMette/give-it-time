@@ -11,6 +11,7 @@ import CaloriesPage from './pages/CaloriesPage'
 import ExercisesPage from './pages/ExercisesPage'
 import FoodEditorPage from './pages/FoodEditorPage'
 import FoodsPage from './pages/FoodsPage'
+import LogFoodPage from './pages/LogFoodPage'
 import NotFoundPage from './pages/NotFoundPage'
 import SettingsPage from './pages/SettingsPage'
 import TrendsPage from './pages/TrendsPage'
@@ -20,11 +21,13 @@ export interface NavItem {
   path: string
   label: string
   icon: ReactElement
+  /** Other pages that belong to this tab, besides paths nested under `path`. */
+  childPaths?: string[]
 }
 
 /** Top-level destinations shown in the bottom navigation, in display order. */
 export const navItems: NavItem[] = [
-  { path: '/', label: 'Today', icon: <TodayIcon /> },
+  { path: '/', label: 'Today', icon: <TodayIcon />, childPaths: ['/log-food'] },
   { path: '/weight', label: 'Weight', icon: <MonitorWeightIcon /> },
   { path: '/trends', label: 'Trends', icon: <ShowChartIcon /> },
   { path: '/foods', label: 'Foods', icon: <RestaurantIcon /> },
@@ -38,6 +41,7 @@ export const routes: RouteObject[] = [
     element: <AppLayout />,
     children: [
       { index: true, element: <CaloriesPage /> },
+      { path: 'log-food', element: <LogFoodPage /> },
       { path: 'weight', element: <WeightPage /> },
       { path: 'trends', element: <TrendsPage /> },
       { path: 'foods', element: <FoodsPage /> },

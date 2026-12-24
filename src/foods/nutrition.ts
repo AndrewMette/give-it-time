@@ -63,6 +63,12 @@ export function describeServing(food: Food): string {
   return `${food.servingAmount} ${food.servingUnit || 'each'}`
 }
 
+/** Describes an amount of a food, e.g. "1.5 cup", "2 each", "1 serving" or "2 servings". */
+export function formatAmount(amount: number, unit: string): string {
+  const rounded = Math.round(amount * 100) / 100
+  return `${rounded} ${unit === 'servings' && rounded === 1 ? 'serving' : unit}`
+}
+
 export function formatCalories(calories: number): string {
   return `${Math.round(calories)} cal`
 }

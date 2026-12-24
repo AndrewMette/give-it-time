@@ -1,22 +1,17 @@
 import Autocomplete from '@mui/material/Autocomplete'
-import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import InputAdornment from '@mui/material/InputAdornment'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import type { BasicFood, Macro } from '../../db/db'
-import { macroDefinitions, trackedMacros } from '../../foods/macros'
+import { trackedMacros } from '../../foods/macros'
 import { useSettings } from '../../settings/SettingsContext'
+import MacroFields from './MacroFields'
+import { initialMacroValues, macroValuesValid } from './macroValues'
 
 const UNIT_SUGGESTIONS = ['g', 'oz', 'cup', 'tbsp', 'tsp', 'ml', 'fl oz', 'slice', 'piece', 'scoop']
-
-/** Blank is allowed (it saves as 0); anything else must be a number of at least 0. */
-function isBlankOrNonNegative(value: string): boolean {
-  return value.trim() === '' || Number(value) >= 0
-}
 
 interface BasicFoodFormProps {
   /** The food to edit; omit to create a new one. */
@@ -29,9 +24,7 @@ export default function BasicFoodForm({ food, onSave }: BasicFoodFormProps) {
   const [servingAmount, setServingAmount] = useState(String(food?.servingAmount ?? 1))
   const [servingUnit, setServingUnit] = useState(food?.servingUnit ?? '')
   const [calories, setCalories] = useState(food ? String(food.calories) : '')
-  const [macroValues, setMacroValues] = useState(
-    () => Object.fromEntries(macroDefinitions.map(({ key }) => [key, food ? String(food[key]) : ''])) as Record<Macro, string>,
-  )
+  const [macroValues, setMacroValues] = useState(() => initialMacroValues(food))
   const [saving, setSaving] = useState(false)
   const macros = trackedMacros(useSettings().settings)
 
@@ -42,7 +35,7 @@ export default function BasicFoodForm({ food, onSave }: BasicFoodFormProps) {
     amountValue > 0 &&
     calories.trim() !== '' &&
     Number(calories) >= 0 &&
-    macros.every(({ key }) => isBlankOrNonNegative(macroValues[key]))
+    macroValuesValid(macroValues, macros)
 
   /** Tracked macros come from the form (blank = 0); untracked ones keep whatever the food already had. */
   function macroValueToSave(key: Macro): number {
@@ -107,25 +100,11 @@ export default function BasicFoodForm({ food, onSave }: BasicFoodFormProps) {
         required
         slotProps={{ htmlInput: { inputMode: 'decimal', min: 0, step: 'any' } }}
       />
-      {macros.length > 0 && (
-        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
-          {macros.map(({ key, label }) => (
-            <TextField
-              key={key}
-              label={label}
-              type="number"
-              value={macroValues[key]}
-              onChange={(event) => setMacroValues((current) => ({ ...current, [key]: event.target.value }))}
-              placeholder="0"
-              slotProps={{
-                inputLabel: { shrink: true },
-                htmlInput: { inputMode: 'decimal', min: 0, step: 'any' },
-                input: { endAdornment: <InputAdornment position="end">g</InputAdornment> },
-              }}
-            />
-          ))}
-        </Box>
-      )}
+      <MacroFields
+        macros={macros}
+        values={macroValues}
+        onChange={(key, value) => setMacroValues((current) => ({ ...current, [key]: value }))}
+      />
       <Stack direction="row" spacing={2}>
         <Button component={Link} to="/foods" variant="outlined" size="large" sx={{ flex: 1 }}>
           Cancel
