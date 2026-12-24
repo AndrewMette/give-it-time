@@ -13,7 +13,7 @@ import { initialMacroValues, macroValuesValid } from '../components/foods/macroV
 import { formatIsoDate } from '../dates'
 import type { Food, FoodLogEntry, Macro, Nutrients } from '../db/db'
 import { saveFoodLogEntry } from '../db/foodLog'
-import { caloriesPath, useLogDate } from '../foods/logDate'
+import { datedPath, useLogDate } from '../logDate'
 import { trackedMacros } from '../foods/macros'
 import {
   describeServing,
@@ -88,7 +88,7 @@ function LogFoodForm({ foods }: { foods: Food[] }) {
     setSaving(true)
     try {
       await saveFoodLogEntry(entry)
-      navigate(caloriesPath(date))
+      navigate(datedPath('/', date))
     } finally {
       setSaving(false)
     }
@@ -177,7 +177,7 @@ function LogFoodForm({ foods }: { foods: Food[] }) {
       )}
 
       <Stack direction="row" spacing={2}>
-        <Button component={Link} to={caloriesPath(date)} variant="outlined" size="large" sx={{ flex: 1 }}>
+        <Button component={Link} to={datedPath('/', date)} variant="outlined" size="large" sx={{ flex: 1 }}>
           Cancel
         </Button>
         <Button type="submit" variant="contained" size="large" disabled={!isValid || saving} sx={{ flex: 1 }}>

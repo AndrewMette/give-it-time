@@ -30,3 +30,16 @@ export async function listWeightEntries(from?: IsoDate, to?: IsoDate): Promise<W
 export async function listWeightEntriesNewestFirst(): Promise<WeightEntry[]> {
   return (await listWeightEntries()).reverse()
 }
+
+/**
+ * The weight to use for something that happened on `date`: the most recent entry on or before that day,
+ * or, if every entry is later (e.g. logging a forgotten day before the first weigh-in), the earliest one.
+ * Undefined when no weight is recorded at all.
+ */
+export async function weightOnDate(date: IsoDate): Promise<WeightEntry | undefined> {
+  const db = await getDb()
+  const index = db.transaction('weightEntries').store.index('byDate')
+  const onOrBefore = await index.openCursor(IDBKeyRange.upperBound(date), 'prev')
+  if (onOrBefore) return onOrBefore.value
+  return (await index.openCursor())?.value
+}

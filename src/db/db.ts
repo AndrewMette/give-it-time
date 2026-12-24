@@ -1,8 +1,9 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import type { WeightUnit } from '../units'
+import type { ActivityId } from '../exercises/activities'
+import type { DistanceUnit, WeightUnit } from '../units'
 
 export const DB_NAME = 'give-it-time'
-export const DB_VERSION = 6
+export const DB_VERSION = 7
 
 /** An ISO calendar date, e.g. "2026-12-22". */
 export type IsoDate = string
@@ -18,6 +19,8 @@ export interface WeightEntry {
 
 export interface Settings {
   weightUnit: WeightUnit
+  /** For exercise distances (and speeds). */
+  distanceUnit: DistanceUnit
   /**
    * Macros the user has turned off. Stored as the ones *not* tracked so that any macro added
    * in the future is tracked by default without migrating saved settings.
@@ -88,6 +91,25 @@ export interface FoodLogEntry extends Nutrients {
   loggedAt: number
 }
 
+/**
+ * An exercise the user did. The MET, weight and calories are copied when it's logged, so later changes
+ * to weights or to the app's MET values don't change what was recorded.
+ */
+export interface ExerciseLogEntry {
+  id: string
+  date: IsoDate
+  activity: ActivityId
+  minutes: number
+  /** The activity's MET when logged. */
+  met: number
+  /** The weight used for the calculation: the most recent one on or before `date`. */
+  weightKg: number
+  /** Calories burned by the exercise itself, beyond resting (see `exerciseCalories`). */
+  caloriesBurned: number
+  /** Epoch milliseconds, used to list a day's entries in the order they were logged. */
+  loggedAt: number
+}
+
 export interface GiveItTimeDB extends DBSchema {
   weightEntries: {
     key: string
@@ -101,6 +123,11 @@ export interface GiveItTimeDB extends DBSchema {
   foodLog: {
     key: string
     value: FoodLogEntry
+    indexes: { byDate: IsoDate }
+  }
+  exerciseLog: {
+    key: string
+    value: ExerciseLogEntry
     indexes: { byDate: IsoDate }
   }
   /** Holds a single record under SETTINGS_KEY. */
@@ -155,6 +182,10 @@ export function getDb(): Promise<IDBPDatabase<GiveItTimeDB>> {
       if (oldVersion < 6) {
         const foodLog = db.createObjectStore('foodLog', { keyPath: 'id' })
         foodLog.createIndex('byDate', 'date')
+      }
+      if (oldVersion < 7) {
+        const exerciseLog = db.createObjectStore('exerciseLog', { keyPath: 'id' })
+        exerciseLog.createIndex('byDate', 'date')
       }
     },
   })
