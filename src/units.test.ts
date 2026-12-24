@@ -1,4 +1,4 @@
-import { formatWeight, fromKg, toKg } from './units'
+import { formatDistance, formatSpeed, formatWeight, fromKg, fromKm, toKg, toKm } from './units'
 
 describe('weight conversion', () => {
   it('leaves kilograms unchanged', () => {
@@ -20,5 +20,20 @@ describe('formatWeight', () => {
   it('shows one decimal place in the chosen unit', () => {
     expect(formatWeight(toKg(181.4, 'lb'), 'lb')).toBe('181.4 lb')
     expect(formatWeight(82, 'kg')).toBe('82.0 kg')
+  })
+})
+
+describe('distance conversion', () => {
+  it('converts miles and kilometers', () => {
+    expect(toKm(1, 'mi')).toBeCloseTo(1.609344)
+    expect(toKm(5, 'km')).toBe(5)
+    expect(fromKm(toKm(3.1, 'mi'), 'mi')).toBeCloseTo(3.1, 10)
+  })
+
+  it('formats distances and speeds in the chosen unit', () => {
+    expect(formatDistance(5, 'km')).toBe('5 km')
+    expect(formatDistance(toKm(3.1, 'mi'), 'mi')).toBe('3.1 mi')
+    expect(formatSpeed(toKm(6, 'mi'), 'mi')).toBe('6.0 mph')
+    expect(formatSpeed(10, 'km')).toBe('10.0 km/h')
   })
 })

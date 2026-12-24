@@ -29,6 +29,16 @@ describe('SettingsPage', () => {
     expect(screen.getByRole('radio', { name: 'Kilograms (kg)' })).toBeChecked()
     await waitFor(async () => expect(await loadSettings()).toEqual({ ...defaultSettings, weightUnit: 'kg' }))
   })
+
+  it('defaults distances to miles and saves kilometers when selected', async () => {
+    const user = userEvent.setup()
+    renderAppAt('/settings')
+
+    expect(await screen.findByRole('radio', { name: 'Miles (mi)' })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: 'Kilometers (km)' }))
+    await waitFor(async () => expect(await loadSettings()).toEqual({ ...defaultSettings, distanceUnit: 'km' }))
+  })
+
   it('tracks every macro by default', async () => {
     renderAppAt('/settings')
     for (const name of ['Protein', 'Carbs', 'Fat', 'Fiber']) {

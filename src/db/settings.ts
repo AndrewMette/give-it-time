@@ -4,6 +4,7 @@ const SETTINGS_KEY = 'app'
 
 export const defaultSettings: Settings = {
   weightUnit: 'lb',
+  distanceUnit: 'mi',
   untrackedMacros: [],
 }
 

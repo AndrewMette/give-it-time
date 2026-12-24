@@ -99,12 +99,21 @@ export interface ExerciseLogEntry {
   id: string
   date: IsoDate
   activity: ActivityId
+  /** The activity-specific type (e.g. "powerLifting"), for activities that have them. */
+  variant?: string
+  /** The user's own name for an "other" exercise. */
+  label?: string
+  /** 0 when not given (only possible for "other"). */
   minutes: number
-  /** The activity's MET when logged. */
-  met: number
-  /** The weight used for the calculation: the most recent one on or before `date`. */
-  weightKg: number
-  /** Calories burned by the exercise itself, beyond resting (see `exerciseCalories`). */
+  /** For distance-based activities (walking, jogging, outdoor cycling), when given; used to work out speed. */
+  distanceKm?: number
+  /** The MET used, from the Compendium entry `compendiumCode`. Absent for "other", whose calories the user enters. */
+  met?: number
+  /** Absent for "other", and on entries logged before codes were recorded. */
+  compendiumCode?: string
+  /** The weight used for the calculation: the most recent one on or before `date`. Absent for "other". */
+  weightKg?: number
+  /** Calories burned by the exercise itself, beyond resting (see `exerciseCalories`), or as entered for "other". */
   caloriesBurned: number
   /** Epoch milliseconds, used to list a day's entries in the order they were logged. */
   loggedAt: number

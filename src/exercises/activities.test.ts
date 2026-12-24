@@ -1,4 +1,9 @@
-import { activities, exerciseCalories, findActivity } from './activities'
+import { KM_PER_MI } from '../units'
+import { activities, bandForSpeed, exerciseCalories, findActivity, metSourceFor, type MetActivity } from './activities'
+
+const walking = findActivity('walking') as MetActivity
+const jogging = findActivity('jogging') as MetActivity
+const swimming = findActivity('swimming') as MetActivity
 
 describe('exerciseCalories', () => {
   it('counts only the calories above resting: (MET − 1) × kg × hours', () => {
@@ -13,10 +18,72 @@ describe('exerciseCalories', () => {
   })
 })
 
+describe('metSourceFor', () => {
+  const miles = (mi: number) => mi * KM_PER_MI
+
+  it('picks the walking band for the speed', () => {
+    // 3 miles in an hour
+    expect(metSourceFor(walking, { minutes: 60, distanceKm: miles(3) })).toMatchObject({ code: '17190', met: 3.8 })
+    // 2 miles in 30 minutes = 4 mph
+    expect(metSourceFor(walking, { minutes: 30, distanceKm: miles(2) })).toMatchObject({ code: '17220', met: 5.5 })
+  })
+
+  it('picks the running band for the speed', () => {
+    // 3.1 miles in 30 minutes = 6.2 mph
+    expect(metSourceFor(jogging, { minutes: 30, distanceKm: miles(3.1) })).toMatchObject({ code: '12050', met: 9.3 })
+    // 5 km in 25 minutes = 7.46 mph
+    expect(metSourceFor(jogging, { minutes: 25, distanceKm: 5 })).toMatchObject({ code: '12080' })
+  })
+
+  it('picks the outdoor cycling band for the speed', () => {
+    const cycling = findActivity('outdoorCycling') as MetActivity
+    expect(metSourceFor(cycling, { minutes: 60, distanceKm: miles(12.5) })).toMatchObject({ code: '01030', met: 8 })
+    expect(metSourceFor(cycling, { minutes: 60, distanceKm: miles(25) })).toMatchObject({ code: '01060' })
+    expect(metSourceFor(cycling, { minutes: 60 })).toMatchObject({ code: '01014', met: 7 })
+  })
+
+  it('uses the self-paced entry without a distance', () => {
+    expect(metSourceFor(walking, { minutes: 30 })).toMatchObject({ code: '17255', met: 4.0 })
+    expect(metSourceFor(jogging, { minutes: 30, distanceKm: 0 })).toMatchObject({ code: '12020', met: 7.5 })
+  })
+
+  it('uses the chosen variant, or the default one', () => {
+    expect(metSourceFor(swimming, { minutes: 30, variantId: 'butterfly' })).toMatchObject({ code: '18270', met: 13.8 })
+    expect(metSourceFor(swimming, { minutes: 30 })).toMatchObject({ code: '18240' })
+    // Stationary cycling defaults to moderate rather than its first (very light) type.
+    expect(metSourceFor(findActivity('stationaryCycling') as MetActivity, { minutes: 30 })).toMatchObject({ code: '01220' })
+  })
+})
+
+describe('bandForSpeed', () => {
+  const bands = jogging.kind === 'speed' ? jogging.bands : []
+
+  it('uses the nearest band in gaps and beyond the limits', () => {
+    expect(bandForSpeed(bands, 3.8).code).toBe('12026') // 0.1 below 3.7, 0.2 below 4.0
+    expect(bandForSpeed(bands, 3.95).code).toBe('12028')
+    expect(bandForSpeed(bands, 1).code).toBe('12026')
+    expect(bandForSpeed(bands, 20).code).toBe('12135')
+  })
+})
+
 describe('activities', () => {
-  it('has unique ids that can be looked up', () => {
+  it('has unique activity and variant ids', () => {
     const ids = activities.map((activity) => activity.id)
     expect(new Set(ids).size).toBe(ids.length)
-    expect(findActivity('swimming')?.label).toBe('Swimming')
+    for (const activity of activities) {
+      if (activity.kind !== 'variants') continue
+      const variantIds = activity.variants.map((variant) => variant.id)
+      expect(new Set(variantIds).size).toBe(variantIds.length)
+    }
+  })
+
+  it('lists speed bands slowest first without overlaps', () => {
+    for (const activity of activities) {
+      if (activity.kind !== 'speed') continue
+      activity.bands.forEach((band, i) => {
+        expect(band.minMph).toBeLessThanOrEqual(band.maxMph)
+        if (i > 0) expect(band.minMph).toBeGreaterThan(activity.bands[i - 1].maxMph)
+      })
+    }
   })
 })

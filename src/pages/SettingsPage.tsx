@@ -16,7 +16,7 @@ import DeleteAllDataDialog from '../components/DeleteAllDataDialog'
 import type { Macro } from '../db/db'
 import { macroDefinitions } from '../foods/macros'
 import { useSettings } from '../settings/SettingsContext'
-import { weightUnitLabels, type WeightUnit } from '../units'
+import { distanceUnitLabels, weightUnitLabels, type DistanceUnit, type WeightUnit } from '../units'
 
 export default function SettingsPage() {
   const { settings, updateSettings, deleteAllData } = useSettings()
@@ -48,6 +48,19 @@ export default function SettingsPage() {
         >
           {(Object.keys(weightUnitLabels) as WeightUnit[]).map((unit) => (
             <FormControlLabel key={unit} value={unit} control={<Radio />} label={weightUnitLabels[unit]} />
+          ))}
+        </RadioGroup>
+      </FormControl>
+
+      <FormControl>
+        <FormLabel id="distance-unit-label">Distance unit</FormLabel>
+        <RadioGroup
+          aria-labelledby="distance-unit-label"
+          value={settings.distanceUnit}
+          onChange={(_, value) => updateSettings({ distanceUnit: value as DistanceUnit })}
+        >
+          {(Object.keys(distanceUnitLabels) as DistanceUnit[]).map((unit) => (
+            <FormControlLabel key={unit} value={unit} control={<Radio />} label={distanceUnitLabels[unit]} />
           ))}
         </RadioGroup>
       </FormControl>
