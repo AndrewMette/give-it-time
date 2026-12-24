@@ -6,6 +6,7 @@ export const defaultSettings: Settings = {
   weightUnit: 'lb',
   distanceUnit: 'mi',
   untrackedMacros: [],
+  showAddedWeight: false,
 }
 
 /** Loads saved settings, filling in defaults for anything not yet saved (e.g. settings added in a later version). */

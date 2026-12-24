@@ -40,11 +40,26 @@ interface ActivityBase {
   label: string
 }
 
-/** MET comes from speed (distance ÷ minutes); without a distance, from a general self-paced entry. */
+/**
+ * How the extra cost of climbing (elevation gain) is worked out; the Compendium's speed bands are for level ground.
+ * - `onFoot`: the vertical term of the ACSM walking/running equations, in mL of oxygen per kg per meter climbed.
+ * - `cycling`: the mechanical work of lifting rider and bike (m·g·h), divided by the body's efficiency at pedaling.
+ */
+export type ClimbModel =
+  | { kind: 'onFoot'; oxygenMlPerKgPerM: number }
+  | { kind: 'cycling'; bikeKg: number; efficiency: number }
+
+/**
+ * MET comes from speed (distance ÷ minutes); without a distance, from a general self-paced entry.
+ * Elevation gain, when given, adds the cost of climbing (`climb`).
+ */
 export interface SpeedActivity extends ActivityBase {
   kind: 'speed'
   bands: SpeedBand[]
   withoutDistance: MetSource
+  climb: ClimbModel
+  /** Whether the user can enter weight carried (a weighted vest or pack), when `settings.showAddedWeight` is on. */
+  carriesLoad: boolean
 }
 
 /** MET comes from the type the user picks. */
@@ -115,6 +130,8 @@ export const activities: Activity[] = [
     kind: 'speed',
     bands: walkingBands,
     withoutDistance: { met: 4.0, code: '17255', description: 'Walking, self-selected speed, indoor track or outdoors, firm surface' },
+    climb: { kind: 'onFoot', oxygenMlPerKgPerM: 1.8 },
+    carriesLoad: true,
   },
   {
     id: 'jogging',
@@ -122,6 +139,8 @@ export const activities: Activity[] = [
     kind: 'speed',
     bands: runningBands,
     withoutDistance: { met: 7.5, code: '12020', description: 'Jogging, general, self-selected pace' },
+    climb: { kind: 'onFoot', oxygenMlPerKgPerM: 0.9 },
+    carriesLoad: true,
   },
   {
     id: 'outdoorCycling',
@@ -129,6 +148,9 @@ export const activities: Activity[] = [
     kind: 'speed',
     bands: cyclingBands,
     withoutDistance: { met: 7.0, code: '01014', description: 'Bicycling, general' },
+    // A typical road or hybrid bike, and a typical gross efficiency for recreational cyclists.
+    climb: { kind: 'cycling', bikeKg: 10, efficiency: 0.22 },
+    carriesLoad: false,
   },
   {
     // The Compendium has no effort-only entries, so each effort uses the watt entry described with that word.
@@ -242,7 +264,28 @@ export function metSourceFor(
  * Calories burned by the exercise itself: (MET − 1) × weight in kg × hours.
  * One MET is roughly 1 kcal per kg per hour — what the body burns at rest anyway — so subtracting it
  * leaves only the extra calories the exercise caused, which is what should be added to a day's budget.
+ *
+ * Weight carried close to the body (`addedKg`, e.g. a weighted vest) costs about the same per kg as body
+ * weight, up to roughly 30% of body weight (as in the Pandolf load-carriage equation), so the exercise is
+ * costed at body + load while resting stays at body weight: (MET × (body + load) − body) × hours.
  */
-export function exerciseCalories(met: number, weightKg: number, minutes: number): number {
-  return Math.max(met - 1, 0) * weightKg * (minutes / 60)
+export function exerciseCalories(met: number, weightKg: number, minutes: number, addedKg = 0): number {
+  return Math.max(met * (weightKg + addedKg) - weightKg, 0) * (minutes / 60)
+}
+
+/** Energy per liter of oxygen consumed, the standard ACSM conversion. */
+const KCAL_PER_LITER_OXYGEN = 5
+const GRAVITY = 9.81
+const JOULES_PER_KCAL = 4184
+
+/**
+ * Extra calories for climbing `gainM` meters in total (pass body weight plus any weight carried), on top of `exerciseCalories` for the level-ground MET.
+ * Descents aren't credited back (as in the ACSM equations): gentle ones save a little, steep ones cost a little.
+ * For example, 100 m of climbing at 80 kg adds about 72 cal walking, 36 cal jogging, and 96 cal cycling.
+ */
+export function climbingCalories(activity: SpeedActivity, weightKg: number, gainM: number): number {
+  if (!(gainM > 0)) return 0
+  const { climb } = activity
+  if (climb.kind === 'onFoot') return (climb.oxygenMlPerKgPerM * weightKg * gainM * KCAL_PER_LITER_OXYGEN) / 1000
+  return ((weightKg + climb.bikeKg) * GRAVITY * gainM) / climb.efficiency / JOULES_PER_KCAL
 }

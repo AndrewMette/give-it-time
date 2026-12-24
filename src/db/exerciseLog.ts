@@ -16,3 +16,13 @@ export async function listExerciseLogEntries(date: IsoDate): Promise<ExerciseLog
   const entries = await db.getAllFromIndex('exerciseLog', 'byDate', date)
   return entries.sort((a, b) => a.loggedAt - b.loggedAt)
 }
+
+/** The weight carried on the most recently logged exercise that had one, to suggest it again. */
+export async function latestAddedWeightKg(): Promise<number | undefined> {
+  const db = await getDb()
+  let latest: ExerciseLogEntry | undefined
+  for (const entry of await db.getAll('exerciseLog')) {
+    if (entry.addedWeightKg !== undefined && (!latest || entry.loggedAt > latest.loggedAt)) latest = entry
+  }
+  return latest?.addedWeightKg
+}

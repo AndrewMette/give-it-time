@@ -53,7 +53,7 @@ export default function SettingsPage() {
       </FormControl>
 
       <FormControl>
-        <FormLabel id="distance-unit-label">Distance unit</FormLabel>
+        <FormLabel id="distance-unit-label">Distance units</FormLabel>
         <RadioGroup
           aria-labelledby="distance-unit-label"
           value={settings.distanceUnit}
@@ -63,6 +63,22 @@ export default function SettingsPage() {
             <FormControlLabel key={unit} value={unit} control={<Radio />} label={distanceUnitLabels[unit]} />
           ))}
         </RadioGroup>
+      </FormControl>
+
+      <FormControl component="fieldset">
+        <FormLabel component="legend">Exercise</FormLabel>
+        <FormGroup>
+          <FormControlLabel
+            label="Ask for added weight on walks and jogs"
+            control={
+              <Checkbox
+                checked={settings.showAddedWeight}
+                onChange={(event) => updateSettings({ showAddedWeight: event.target.checked })}
+              />
+            }
+          />
+        </FormGroup>
+        <FormHelperText>For a weighted vest or pack, counted toward calories burned.</FormHelperText>
       </FormControl>
 
       <FormControl component="fieldset">

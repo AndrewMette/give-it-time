@@ -1,4 +1,16 @@
-import { formatDistance, formatSpeed, formatWeight, fromKg, fromKm, toKg, toKm } from './units'
+import {
+  elevationUnit,
+  formatDistance,
+  formatElevation,
+  formatSpeed,
+  formatWeight,
+  fromKg,
+  fromKm,
+  fromMeters,
+  toKg,
+  toKm,
+  toMeters,
+} from './units'
 
 describe('weight conversion', () => {
   it('leaves kilograms unchanged', () => {
@@ -35,5 +47,23 @@ describe('distance conversion', () => {
     expect(formatDistance(toKm(3.1, 'mi'), 'mi')).toBe('3.1 mi')
     expect(formatSpeed(toKm(6, 'mi'), 'mi')).toBe('6.0 mph')
     expect(formatSpeed(10, 'km')).toBe('10.0 km/h')
+  })
+})
+
+describe('elevation', () => {
+  it('pairs feet with miles and meters with kilometers', () => {
+    expect(elevationUnit('mi')).toBe('ft')
+    expect(elevationUnit('km')).toBe('m')
+  })
+
+  it('converts feet and meters', () => {
+    expect(toMeters(1000, 'mi')).toBeCloseTo(304.8)
+    expect(toMeters(100, 'km')).toBe(100)
+    expect(fromMeters(toMeters(250, 'mi'), 'mi')).toBeCloseTo(250, 10)
+  })
+
+  it('formats whole feet or meters', () => {
+    expect(formatElevation(toMeters(250, 'mi'), 'mi')).toBe('250 ft')
+    expect(formatElevation(76.4, 'km')).toBe('76 m')
   })
 })

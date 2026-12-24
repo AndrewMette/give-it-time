@@ -26,6 +26,8 @@ export interface Settings {
    * in the future is tracked by default without migrating saved settings.
    */
   untrackedMacros: Macro[]
+  /** Whether walking and jogging ask for weight carried (a weighted vest or pack). Off by default, as most people don't. */
+  showAddedWeight: boolean
 }
 
 /** Nutrition for one serving of a food. */
@@ -107,13 +109,22 @@ export interface ExerciseLogEntry {
   minutes: number
   /** For distance-based activities (walking, jogging, outdoor cycling), when given; used to work out speed. */
   distanceKm?: number
+  /** Weight carried (e.g. a weighted vest) in kg, for walking and jogging, when given and more than 0. */
+  addedWeightKg?: number
+  /** Total elevation gain in meters for distance-based activities, when given. */
+  elevationGainM?: number
+  /** The part of `caloriesBurned` from climbing `elevationGainM` (see `climbingCalories`); present when it was given. */
+  climbingCalories?: number
   /** The MET used, from the Compendium entry `compendiumCode`. Absent for "other", whose calories the user enters. */
   met?: number
   /** Absent for "other", and on entries logged before codes were recorded. */
   compendiumCode?: string
   /** The weight used for the calculation: the most recent one on or before `date`. Absent for "other". */
   weightKg?: number
-  /** Calories burned by the exercise itself, beyond resting (see `exerciseCalories`), or as entered for "other". */
+  /**
+   * Calories burned by the exercise itself, beyond resting (see `exerciseCalories`) plus `climbingCalories`,
+   * or as entered for "other".
+   */
   caloriesBurned: number
   /** Epoch milliseconds, used to list a day's entries in the order they were logged. */
   loggedAt: number

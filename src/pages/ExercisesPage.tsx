@@ -17,10 +17,16 @@ import { Link } from 'react-router'
 import AppSnackbar from '../components/AppSnackbar'
 import DayPicker from '../components/DayPicker'
 import type { ExerciseLogEntry, IsoDate, WeightEntry } from '../db/db'
-import { deleteExerciseLogEntry, listExerciseLogEntries, saveExerciseLogEntry } from '../db/exerciseLog'
+import {
+  deleteExerciseLogEntry,
+  latestAddedWeightKg,
+  listExerciseLogEntries,
+  saveExerciseLogEntry,
+} from '../db/exerciseLog'
 import { weightOnDate } from '../db/weightEntries'
 import {
   activities,
+  climbingCalories,
   defaultVariant,
   exerciseCalories,
   findActivity,
@@ -32,7 +38,19 @@ import {
 import { formatCalories } from '../foods/nutrition'
 import { useLogDate } from '../logDate'
 import { useSettings } from '../settings/SettingsContext'
-import { formatDistance, formatSpeed, formatWeight, toKm, type DistanceUnit } from '../units'
+import {
+  elevationUnit,
+  formatDistance,
+  formatElevation,
+  formatSpeed,
+  formatWeight,
+  fromKg,
+  toKg,
+  toKm,
+  toMeters,
+  type DistanceUnit,
+  type WeightUnit,
+} from '../units'
 
 interface DayData {
   date: IsoDate
@@ -46,6 +64,14 @@ async function loadDay(date: IsoDate): Promise<DayData> {
   return { date, entries, weight }
 }
 
+/** Above this share of body weight, carrying a load costs more than counting it as extra body weight estimates. */
+const ADDED_WEIGHT_ACCURATE_UP_TO = 0.3
+
+/** A weight carried, to at most one decimal place, e.g. "20 lb". */
+function formatAddedWeight(kg: number, unit: WeightUnit): string {
+  return `${Math.round(fromKg(kg, unit) * 10) / 10} ${unit}`
+}
+
 function formatMinutes(minutes: number): string {
   return `${Math.round(minutes * 10) / 10} min`
 }
@@ -55,8 +81,8 @@ function entryTitle(entry: ExerciseLogEntry): string {
   return entry.label ?? findActivity(entry.activity)?.label ?? entry.activity
 }
 
-/** e.g. "Power Lifting · 45 min · 270 cal" or "30 min · 3.1 mi · 6.2 mph · 330 cal". */
-function describeEntry(entry: ExerciseLogEntry, distanceUnit: DistanceUnit): string {
+/** e.g. "Power Lifting · 45 min · 270 cal" or "30 min · 3.1 mi · 3.1 mph · 250 ft climb · 20 lb carried · 360 cal". */
+function describeEntry(entry: ExerciseLogEntry, distanceUnit: DistanceUnit, weightUnit: WeightUnit): string {
   const activity = findActivity(entry.activity)
   const variant = activity && findVariant(activity, entry.variant)
   const speed = speedKmPerHour(entry.distanceKm, entry.minutes)
@@ -65,6 +91,8 @@ function describeEntry(entry: ExerciseLogEntry, distanceUnit: DistanceUnit): str
     entry.minutes > 0 && formatMinutes(entry.minutes),
     entry.distanceKm !== undefined && formatDistance(entry.distanceKm, distanceUnit),
     speed !== undefined && formatSpeed(speed, distanceUnit),
+    entry.elevationGainM !== undefined && `${formatElevation(entry.elevationGainM, distanceUnit)} climb`,
+    entry.addedWeightKg !== undefined && `${formatAddedWeight(entry.addedWeightKg, weightUnit)} carried`,
     formatCalories(entry.caloriesBurned),
   ]
     .filter(Boolean)
@@ -73,12 +101,15 @@ function describeEntry(entry: ExerciseLogEntry, distanceUnit: DistanceUnit): str
 
 export default function ExercisesPage() {
   const { date, isToday } = useLogDate()
-  const { weightUnit, distanceUnit } = useSettings().settings
+  const { weightUnit, distanceUnit, showAddedWeight } = useSettings().settings
   const [day, setDay] = useState<DayData | null>(null)
   const [activityId, setActivityId] = useState<ActivityId>(activities[0].id)
   const [variantId, setVariantId] = useState<string | undefined>(undefined)
   const [minutes, setMinutes] = useState('')
   const [distance, setDistance] = useState('')
+  const [elevation, setElevation] = useState('')
+  // Kept between entries and prefilled with the last weight used, since it's usually the same vest.
+  const [addedWeight, setAddedWeight] = useState('')
   // "Other"
   const [label, setLabel] = useState('')
   const [calories, setCalories] = useState('')
@@ -97,6 +128,16 @@ export default function ExercisesPage() {
     }
   }, [date])
 
+  useEffect(() => {
+    let cancelled = false
+    latestAddedWeightKg().then((kg) => {
+      if (!cancelled && kg !== undefined) setAddedWeight((current) => current || String(Math.round(fromKg(kg, weightUnit) * 10) / 10))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [weightUnit])
+
   // Until the newly chosen day loads, show nothing rather than the previous day's entries.
   const current = day?.date === date ? day : null
   const activity = findActivity(activityId) ?? activities[0]
@@ -108,14 +149,30 @@ export default function ExercisesPage() {
   // Distance is optional (blank = unknown), and only asked for distance-based activities.
   const distanceKm = activity.kind === 'speed' && distance.trim() !== '' ? toKm(Number(distance), distanceUnit) : undefined
   const distanceValid = distanceKm === undefined || distanceKm > 0
+  // Elevation gain is optional too; 0 is allowed (a flat route).
+  const elevationGainM =
+    activity.kind === 'speed' && elevation.trim() !== '' ? toMeters(Number(elevation), distanceUnit) : undefined
+  const elevationValid = elevationGainM === undefined || elevationGainM >= 0
+  // Weight carried is optional (blank or 0 = none), and only offered when turned on in Settings.
+  const asksAddedWeight = showAddedWeight && activity.kind === 'speed' && activity.carriesLoad
+  const addedWeightValue = asksAddedWeight && addedWeight.trim() !== '' ? toKg(Number(addedWeight), weightUnit) : undefined
+  const addedWeightValid = addedWeightValue === undefined || addedWeightValue >= 0
+  const addedKg = addedWeightValue && addedWeightValue > 0 ? addedWeightValue : undefined
   const caloriesValid = calories.trim() !== '' && Number(calories) >= 0
   const speed = minutesValid ? speedKmPerHour(distanceKm, minutesValue) : undefined
   const metSource = isCustom ? undefined : metSourceFor(activity, { minutes: minutesValue, distanceKm, variantId: variant?.id })
   const weight = current?.weight
   const isValid = isCustom
     ? label.trim() !== '' && caloriesValid && minutesValid
-    : weight !== undefined && minutesValid && distanceValid
-  const preview = metSource && weight && isValid ? exerciseCalories(metSource.met, weight.weightKg, minutesValue) : undefined
+    : weight !== undefined && minutesValid && distanceValid && elevationValid && addedWeightValid
+  const climbing =
+    activity.kind === 'speed' && elevationGainM !== undefined && weight
+      ? climbingCalories(activity, weight.weightKg + (addedKg ?? 0), elevationGainM)
+      : undefined
+  const preview =
+    metSource && weight && isValid
+      ? exerciseCalories(metSource.met, weight.weightKg, minutesValue, addedKg) + (climbing ?? 0)
+      : undefined
 
   function chooseActivity(id: ActivityId) {
     setActivityId(id)
@@ -132,10 +189,12 @@ export default function ExercisesPage() {
         ...base,
         ...(variant && { variant: variant.id }),
         ...(distanceKm !== undefined && { distanceKm }),
+        ...(elevationGainM !== undefined && climbing !== undefined && { elevationGainM, climbingCalories: climbing }),
+        ...(addedKg !== undefined && { addedWeightKg: addedKg }),
         met: metSource.met,
         compendiumCode: metSource.code,
         weightKg: weight.weightKg,
-        caloriesBurned: exerciseCalories(metSource.met, weight.weightKg, minutesValue),
+        caloriesBurned: exerciseCalories(metSource.met, weight.weightKg, minutesValue, addedKg) + (climbing ?? 0),
       }
     } else {
       entry = { ...base, label: label.trim(), caloriesBurned: Number(calories) }
@@ -145,6 +204,7 @@ export default function ExercisesPage() {
       await saveExerciseLogEntry(entry)
       setMinutes('')
       setDistance('')
+      setElevation('')
       setLabel('')
       setCalories('')
       setDay(await loadDay(date))
@@ -273,12 +333,50 @@ export default function ExercisesPage() {
               }}
             />
           )}
+          {activity.kind === 'speed' && (
+            <TextField
+              label="Elevation gain"
+              type="number"
+              value={elevation}
+              onChange={(event) => setElevation(event.target.value)}
+              error={!elevationValid}
+              helperText="Optional. Your total climb, from a watch or app, to account for hills."
+              slotProps={{
+                htmlInput: { inputMode: 'decimal', min: 0, step: 'any' },
+                input: { endAdornment: <InputAdornment position="end">{elevationUnit(distanceUnit)}</InputAdornment> },
+              }}
+            />
+          )}
+          {asksAddedWeight && (
+            <TextField
+              label="Added weight"
+              type="number"
+              value={addedWeight}
+              onChange={(event) => setAddedWeight(event.target.value)}
+              error={!addedWeightValid}
+              helperText={
+                addedKg !== undefined && weight && addedKg > weight.weightKg * ADDED_WEIGHT_ACCURATE_UP_TO
+                  ? 'Heavier than about 30% of your weight, so the estimate may be low.'
+                  : 'Optional. A weighted vest or pack; leave blank if none.'
+              }
+              slotProps={{
+                htmlInput: { inputMode: 'decimal', min: 0, step: 'any' },
+                input: { endAdornment: <InputAdornment position="end">{weightUnit}</InputAdornment> },
+              }}
+            />
+          )}
           {preview !== undefined && metSource && weight && (
             <Typography aria-label="Estimate">
               About <strong>{formatCalories(preview)}</strong> burned at {formatWeight(weight.weightKg, weightUnit)}
+              {addedKg !== undefined && ` + ${formatAddedWeight(addedKg, weightUnit)} carried`}
               <Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block' }}>
                 {metSource.met} MET · {metSource.description}
               </Typography>
+              {climbing !== undefined && climbing > 0 && elevationGainM !== undefined && (
+                <Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block' }}>
+                  Includes {formatCalories(climbing)} for {formatElevation(elevationGainM, distanceUnit)} of climbing
+                </Typography>
+              )}
             </Typography>
           )}
           <Button type="submit" variant="contained" size="large" disabled={!isValid || saving}>
@@ -309,7 +407,7 @@ export default function ExercisesPage() {
                 >
                   <ListItemText
                     primary={title}
-                    secondary={describeEntry(entry, distanceUnit)}
+                    secondary={describeEntry(entry, distanceUnit, weightUnit)}
                   />
                 </ListItem>
               )

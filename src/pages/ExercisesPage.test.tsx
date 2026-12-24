@@ -118,6 +118,112 @@ describe('ExercisesPage', () => {
     expect(screen.getByLabelText('Estimate')).toHaveTextContent('3.8 MET')
   })
 
+  it('adds the cost of climbing from elevation gain in feet', async () => {
+    const user = userEvent.setup()
+    await saveWeightEntry({ date: todayIso(), weightKg: 80 })
+    renderAppAt('/exercises')
+
+    await user.type(await screen.findByRole('spinbutton', { name: /Minutes/ }), '60')
+    await user.type(screen.getByRole('spinbutton', { name: 'Distance' }), '3')
+    await user.type(screen.getByRole('spinbutton', { name: 'Elevation gain' }), '500')
+    // Level walking at 3.0 mph is 17190 (3.8 MET): 2.8 × 80 × 1 = 224, plus 500 ft (152.4 m) × 80 kg × 0.009 = 110
+    const estimate = screen.getByLabelText('Estimate')
+    expect(estimate).toHaveTextContent('About 334 cal')
+    expect(estimate).toHaveTextContent('Includes 110 cal for 500 ft of climbing')
+    await user.click(screen.getByRole('button', { name: 'Add exercise' }))
+
+    expect(await entryRow('Walking')).toHaveTextContent('60 min · 3 mi · 3.0 mph · 500 ft climb · 334 cal')
+    const [saved] = await listExerciseLogEntries(todayIso())
+    expect(saved.elevationGainM).toBeCloseTo(152.4)
+    expect(saved.climbingCalories).toBeCloseTo(109.7, 1)
+    expect(saved.caloriesBurned).toBeCloseTo(333.7, 1)
+    expect(screen.getByRole('spinbutton', { name: 'Elevation gain' })).toHaveValue(null)
+  })
+
+  it('takes elevation gain in meters with kilometers, and leaves it out when blank', async () => {
+    const user = userEvent.setup()
+    await saveSettings({ ...defaultSettings, distanceUnit: 'km' })
+    await saveWeightEntry({ date: todayIso(), weightKg: 80 })
+    renderAppAt('/exercises')
+
+    await chooseExercise(user, 'Outdoor Cycling')
+    await user.type(screen.getByRole('spinbutton', { name: /Minutes/ }), '60')
+    await user.type(screen.getByRole('spinbutton', { name: 'Elevation gain' }), '100')
+    expect(screen.getByLabelText('Estimate')).toHaveTextContent('Includes 96 cal for 100 m of climbing')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Elevation gain' }))
+    expect(screen.getByLabelText('Estimate')).not.toHaveTextContent('climbing')
+    await user.click(screen.getByRole('button', { name: 'Add exercise' }))
+
+    const [saved] = await listExerciseLogEntries(todayIso())
+    expect(saved).not.toHaveProperty('elevationGainM')
+    expect(saved).not.toHaveProperty('climbingCalories')
+  })
+
+  it("doesn't ask for added weight unless it's turned on in Settings", async () => {
+    await saveWeightEntry({ date: todayIso(), weightKg: 80 })
+    renderAppAt('/exercises')
+
+    expect(await screen.findByRole('spinbutton', { name: /Minutes/ })).toBeInTheDocument()
+    expect(screen.queryByRole('spinbutton', { name: 'Added weight' })).not.toBeInTheDocument()
+  })
+
+  it('counts weight carried on walks and jogs, but not rides', async () => {
+    const user = userEvent.setup()
+    await saveSettings({ ...defaultSettings, showAddedWeight: true })
+    await saveWeightEntry({ date: todayIso(), weightKg: 80 })
+    renderAppAt('/exercises')
+
+    await user.type(await screen.findByRole('spinbutton', { name: /Minutes/ }), '60')
+    await user.type(screen.getByRole('spinbutton', { name: 'Distance' }), '3')
+    await user.type(screen.getByRole('spinbutton', { name: 'Added weight' }), '20')
+    // 3.0 mph is 17190 (3.8 MET); 20 lb is 9.07 kg: (3.8 × 89.07 − 80) × 1 h
+    expect(screen.getByLabelText('Estimate')).toHaveTextContent('About 258 cal burned at 176.4 lb + 20 lb carried')
+    await user.click(screen.getByRole('button', { name: 'Add exercise' }))
+
+    expect(await entryRow('Walking')).toHaveTextContent('60 min · 3 mi · 3.0 mph · 20 lb carried · 258 cal')
+    const [saved] = await listExerciseLogEntries(todayIso())
+    expect(saved.addedWeightKg).toBeCloseTo(9.072, 3)
+    // Kept for the next exercise, since it's usually the same vest.
+    expect(screen.getByRole('spinbutton', { name: 'Added weight' })).toHaveValue(20)
+
+    await chooseExercise(user, 'Jogging')
+    expect(screen.getByRole('spinbutton', { name: 'Added weight' })).toBeInTheDocument()
+    await chooseExercise(user, 'Outdoor Cycling')
+    expect(screen.queryByRole('spinbutton', { name: 'Added weight' })).not.toBeInTheDocument()
+  })
+
+  it('suggests the weight carried last time, and saves none when cleared', async () => {
+    const user = userEvent.setup()
+    await saveSettings({ ...defaultSettings, showAddedWeight: true, weightUnit: 'kg' })
+    await saveWeightEntry({ date: todayIso(), weightKg: 80 })
+    await saveExerciseLogEntry({
+      id: 'old',
+      date: addDays(todayIso(), -1),
+      activity: 'walking',
+      minutes: 60,
+      addedWeightKg: 9,
+      met: 4,
+      compendiumCode: '17255',
+      weightKg: 80,
+      caloriesBurned: 276,
+      loggedAt: 1,
+    })
+    renderAppAt('/exercises')
+
+    const field = await screen.findByRole('spinbutton', { name: 'Added weight' })
+    await waitFor(() => expect(field).toHaveValue(9))
+    await user.clear(field)
+    await user.type(field, '30')
+    expect(screen.getByText('Heavier than about 30% of your weight, so the estimate may be low.')).toBeInTheDocument()
+    await user.clear(field)
+    await user.type(screen.getByRole('spinbutton', { name: /Minutes/ }), '30')
+    await user.click(screen.getByRole('button', { name: 'Add exercise' }))
+
+    expect(await entryRow('Walking')).not.toHaveTextContent('carried')
+    const [saved] = await listExerciseLogEntries(todayIso())
+    expect(saved).not.toHaveProperty('addedWeightKg')
+  })
+
   it('asks for the type of weight lifting and uses its MET', async () => {
     const user = userEvent.setup()
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
@@ -125,6 +231,7 @@ describe('ExercisesPage', () => {
 
     await chooseExercise(user, 'Weight Lifting')
     expect(screen.queryByRole('spinbutton', { name: 'Distance' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('spinbutton', { name: 'Elevation gain' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('combobox', { name: 'Type' }))
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(
       expect.arrayContaining(['Circuit Training', 'Power Lifting', 'Bodybuilding']),
@@ -176,6 +283,7 @@ describe('ExercisesPage', () => {
     await chooseExercise(user, 'Stationary Cycling')
     expect(screen.getByRole('combobox', { name: 'Type' })).toHaveTextContent('Moderate Effort')
     expect(screen.queryByRole('spinbutton', { name: 'Distance' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('spinbutton', { name: 'Elevation gain' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('combobox', { name: 'Type' }))
     await user.click(screen.getByRole('option', { name: 'Vigorous Effort' }))
     await user.type(screen.getByRole('spinbutton', { name: /Minutes/ }), '30')

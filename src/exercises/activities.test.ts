@@ -1,5 +1,14 @@
 import { KM_PER_MI } from '../units'
-import { activities, bandForSpeed, exerciseCalories, findActivity, metSourceFor, type MetActivity } from './activities'
+import {
+  activities,
+  bandForSpeed,
+  climbingCalories,
+  exerciseCalories,
+  findActivity,
+  metSourceFor,
+  type MetActivity,
+  type SpeedActivity,
+} from './activities'
 
 const walking = findActivity('walking') as MetActivity
 const jogging = findActivity('jogging') as MetActivity
@@ -15,6 +24,12 @@ describe('exerciseCalories', () => {
   it('never goes negative for activities at or below resting', () => {
     expect(exerciseCalories(1, 80, 60)).toBe(0)
     expect(exerciseCalories(0.9, 80, 60)).toBe(0)
+  })
+
+  it('costs weight carried like body weight, without adding it to resting', () => {
+    // (3.8 × (80 + 9) − 80) × 1 h
+    expect(exerciseCalories(3.8, 80, 60, 9)).toBeCloseTo(258.2)
+    expect(exerciseCalories(3.8, 80, 60, 0)).toBeCloseTo(exerciseCalories(3.8, 80, 60))
   })
 })
 
@@ -85,5 +100,24 @@ describe('activities', () => {
         if (i > 0) expect(band.minMph).toBeGreaterThan(activity.bands[i - 1].maxMph)
       })
     }
+  })
+})
+
+describe('climbingCalories', () => {
+  const byId = (id: 'walking' | 'jogging' | 'outdoorCycling') => findActivity(id) as SpeedActivity
+
+  it('uses the ACSM vertical cost for walking and jogging', () => {
+    // 1.8 and 0.9 mL O2 per kg per meter climbed, at 5 kcal per liter
+    expect(climbingCalories(byId('walking'), 80, 100)).toBeCloseTo(72)
+    expect(climbingCalories(byId('jogging'), 80, 100)).toBeCloseTo(36)
+  })
+
+  it('uses the work of lifting rider and bike for cycling', () => {
+    // (80 + 10 kg) × 9.81 × 100 m ÷ 0.22 efficiency, in kcal
+    expect(climbingCalories(byId('outdoorCycling'), 80, 100)).toBeCloseTo(95.9, 1)
+  })
+
+  it('adds nothing without a climb', () => {
+    expect(climbingCalories(byId('walking'), 80, 0)).toBe(0)
   })
 })

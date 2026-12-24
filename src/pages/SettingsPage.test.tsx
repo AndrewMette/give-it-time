@@ -34,9 +34,19 @@ describe('SettingsPage', () => {
     const user = userEvent.setup()
     renderAppAt('/settings')
 
-    expect(await screen.findByRole('radio', { name: 'Miles (mi)' })).toBeChecked()
-    await user.click(screen.getByRole('radio', { name: 'Kilometers (km)' }))
+    expect(await screen.findByRole('radio', { name: 'Miles and feet (mi, ft)' })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: 'Kilometers and meters (km, m)' }))
     await waitFor(async () => expect(await loadSettings()).toEqual({ ...defaultSettings, distanceUnit: 'km' }))
+  })
+
+  it('turns on asking for added weight', async () => {
+    const user = userEvent.setup()
+    renderAppAt('/settings')
+
+    const checkbox = await screen.findByRole('checkbox', { name: 'Ask for added weight on walks and jogs' })
+    expect(checkbox).not.toBeChecked()
+    await user.click(checkbox)
+    await waitFor(async () => expect(await loadSettings()).toEqual({ ...defaultSettings, showAddedWeight: true }))
   })
 
   it('tracks every macro by default', async () => {
