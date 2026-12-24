@@ -13,7 +13,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import AppSnackbar from '../components/AppSnackbar'
 import DayPicker from '../components/DayPicker'
-import type { FoodLogEntry } from '../db/db'
+import type { FoodLogEntry, IsoDate } from '../db/db'
+import { listExerciseLogEntries } from '../db/exerciseLog'
 import { deleteFoodLogEntry, listFoodLogEntries, saveFoodLogEntry } from '../db/foodLog'
 import { datedPath, useLogDate } from '../logDate'
 import { trackedMacros, type MacroDefinition } from '../foods/macros'
@@ -34,18 +35,30 @@ function describeEntry(entry: FoodLogEntry, macros: MacroDefinition[]) {
   )
 }
 
+interface DayData {
+  date: IsoDate
+  foods: FoodLogEntry[]
+  /** Total calories burned by exercise, from the Exercises page. */
+  burned: number
+}
+
+async function loadDay(date: IsoDate): Promise<DayData> {
+  const [foods, exercises] = await Promise.all([listFoodLogEntries(date), listExerciseLogEntries(date)])
+  return { date, foods, burned: exercises.reduce((sum, entry) => sum + entry.caloriesBurned, 0) }
+}
+
 export default function CaloriesPage() {
   const macros = trackedMacros(useSettings().settings)
   const { date, isToday } = useLogDate()
-  const [entries, setEntries] = useState<FoodLogEntry[] | null>(null)
+  const [day, setDay] = useState<DayData | null>(null)
   // Kept separate from `undoOpen` so the bar's message stays put while it animates closed.
   const [lastDeleted, setLastDeleted] = useState<FoodLogEntry | null>(null)
   const [undoOpen, setUndoOpen] = useState(false)
 
   useEffect(() => {
     let cancelled = false
-    listFoodLogEntries(date).then((loaded) => {
-      if (!cancelled) setEntries(loaded)
+    loadDay(date).then((loaded) => {
+      if (!cancelled) setDay(loaded)
     })
     return () => {
       cancelled = true
@@ -56,16 +69,22 @@ export default function CaloriesPage() {
     await deleteFoodLogEntry(entry.id)
     setLastDeleted(entry)
     setUndoOpen(true)
-    setEntries(await listFoodLogEntries(date))
+    setDay(await loadDay(date))
   }
 
   async function handleUndo() {
     if (!lastDeleted) return
     await saveFoodLogEntry(lastDeleted)
-    setEntries(await listFoodLogEntries(date))
+    setDay(await loadDay(date))
   }
 
+  // Until the newly chosen day loads, show nothing rather than the previous day's entries.
+  const current = day?.date === date ? day : null
+  const entries = current?.foods ?? null
   const total = (entries ?? []).reduce(addNutrients, noNutrients)
+  // Net from the rounded figures, so the numbers shown always add up.
+  const eaten = Math.round(total.calories)
+  const burned = Math.round(current?.burned ?? 0)
 
   return (
     <Stack spacing={3}>
@@ -76,21 +95,27 @@ export default function CaloriesPage() {
         <DayPicker path="/" />
       </Stack>
 
-      <Card variant="outlined">
-        <CardContent>
-          <Typography variant="overline" color="text.secondary" component="h2">
-            Eaten
-          </Typography>
-          <Typography variant="h4" component="p" aria-label="Calories eaten">
-            {formatCalories(total.calories)}
-          </Typography>
-          {macros.length > 0 && (
-            <Typography color="text.secondary" aria-label="Macros eaten">
-              {formatMacros(total, macros)}
+      {current && (
+        <Card variant="outlined">
+          <CardContent>
+            <Typography variant="overline" color="text.secondary" component="h2">
+              Net
             </Typography>
-          )}
-        </CardContent>
-      </Card>
+            <Typography variant="h4" component="p" aria-label="Net calories">
+              {formatCalories(eaten - burned)}
+            </Typography>
+            <Typography color="text.secondary">
+              <span aria-label="Calories eaten">{formatCalories(eaten)}</span> eaten −{' '}
+              <span aria-label="Calories burned">{formatCalories(burned)}</span> exercise
+            </Typography>
+            {macros.length > 0 && (
+              <Typography color="text.secondary" aria-label="Macros eaten">
+                {formatMacros(total, macros)}
+              </Typography>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <Button component={Link} to={datedPath('/log-food', date)} variant="contained" size="large" startIcon={<AddIcon />}>
         Log food

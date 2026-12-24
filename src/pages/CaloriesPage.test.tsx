@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { addDays, todayIso } from '../dates'
 import type { BasicFood, RecipeFood } from '../db/db'
+import { saveExerciseLogEntry } from '../db/exerciseLog'
 import { listFoodLogEntries, saveFoodLogEntry } from '../db/foodLog'
 import { saveFood } from '../db/foods'
 import { defaultSettings, saveSettings } from '../db/settings'
@@ -64,6 +65,30 @@ describe('CaloriesPage', () => {
     renderAppAt('/')
     expect(await screen.findByText('Nothing logged yet today.')).toBeInTheDocument()
     expect(screen.getByLabelText('Calories eaten')).toHaveTextContent('0 cal')
+    expect(screen.getByLabelText('Net calories')).toHaveTextContent('0 cal')
+  })
+
+  it("shows net calories: eaten minus that day's exercise", async () => {
+    const user = userEvent.setup()
+    const yesterday = addDays(todayIso(), -1)
+    const food = { name: 'Latte', calories: 1200.4, proteinG: 0, carbsG: 0, fatG: 0, fiberG: 0 }
+    await saveFoodLogEntry({ ...food, id: 'f1', date: todayIso(), loggedAt: 1 })
+    await saveFoodLogEntry({ ...food, id: 'f2', date: yesterday, loggedAt: 1, calories: 500 })
+    const exercise = { activity: 'jogging', minutes: 30, met: 7.5, weightKg: 80, loggedAt: 1 } as const
+    await saveExerciseLogEntry({ ...exercise, id: 'e1', date: todayIso(), caloriesBurned: 259.6 })
+    await saveExerciseLogEntry({ ...exercise, id: 'e2', date: todayIso(), activity: 'other', caloriesBurned: 100 })
+    await saveExerciseLogEntry({ ...exercise, id: 'e3', date: yesterday, caloriesBurned: 700 })
+    renderAppAt('/')
+
+    // Rounded first, so 1200 − 360 shows as 840.
+    expect(await screen.findByLabelText('Net calories')).toHaveTextContent('840 cal')
+    expect(screen.getByLabelText('Calories eaten')).toHaveTextContent('1200 cal')
+    expect(screen.getByLabelText('Calories burned')).toHaveTextContent('360 cal')
+
+    // Net can go below zero.
+    await user.click(screen.getByRole('button', { name: 'Previous day' }))
+    expect(await screen.findByLabelText('Net calories')).toHaveTextContent('-200 cal')
+
   })
 
   it('logs an amount of a saved food', async () => {
