@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { addDays, formatIsoDate, todayIso, toIsoDate } from '../dates'
 import { listDailyNetCalories, type DailyNetCalories } from '../db/dailyCalories'
-import type { IsoDate, TrendLine, WeightEntry } from '../db/db'
+import type { IsoDate, TrendLine, TrendRange, WeightEntry } from '../db/db'
 import { listWeightEntries } from '../db/weightEntries'
 import { formatCalories } from '../foods/nutrition'
 import { useSettings } from '../settings/SettingsContext'
@@ -19,14 +19,13 @@ import { accentColors, primaryColors } from '../theme'
 import { rollingAverage } from '../trends/rollingAverage'
 import { formatWeight, fromKg } from '../units'
 
-type Range = '1m' | '3m' | '6m' | '1y' | 'all'
 
 /** Daily net calories swing too much to read next to weight, so the chart shows a weekly average. */
 const AVERAGE_DAYS = 7
 /** The calorie axis spans at least this much, so ordinary week-to-week wobble doesn't fill the chart. */
 const MIN_CALORIE_SPAN = 1000
 
-const ranges: { value: Range; label: string; days?: number }[] = [
+const ranges: { value: TrendRange; label: string; days?: number }[] = [
   { value: '1m', label: '1M', days: 30 },
   { value: '3m', label: '3M', days: 91 },
   { value: '6m', label: '6M', days: 182 },
@@ -72,7 +71,8 @@ async function loadTrends(): Promise<TrendData> {
 
 export default function TrendsPage() {
   const { settings, updateSettings } = useSettings()
-  const { weightUnit, hiddenTrendLines } = settings
+  // The range is a setting so it's kept when leaving the page and coming back.
+  const { weightUnit, hiddenTrendLines, trendRange: range } = settings
   const shows = (line: TrendLine) => !hiddenTrendLines.includes(line)
   const showWeight = shows('weight')
   const showCalories = shows('netCalories')
@@ -80,7 +80,6 @@ export default function TrendsPage() {
   // The chart draws with SVG attributes, which can't use the theme's CSS variables, so pass the current scheme's colors.
   const scheme = (mode === 'system' ? systemMode : mode) ?? 'light'
   const [data, setData] = useState<TrendData | null>(null)
-  const [range, setRange] = useState<Range>('3m')
 
   useEffect(() => {
     let cancelled = false
@@ -202,7 +201,7 @@ export default function TrendsPage() {
               fullWidth
               size="small"
               value={range}
-              onChange={(_, value: Range | null) => value && setRange(value)}
+              onChange={(_, value: TrendRange | null) => value && updateSettings({ trendRange: value })}
             >
               {ranges.map((option) => (
                 <ToggleButton key={option.value} value={option.value} sx={{ textTransform: 'none' }}>

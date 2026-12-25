@@ -128,6 +128,20 @@ describe('TrendsPage', () => {
     expect(screen.getByLabelText('Weight change')).toHaveTextContent('−6.6 lb')
   })
 
+  it('keeps the chosen range after leaving the page', async () => {
+    const user = userEvent.setup()
+    await saveWeightEntry({ date: daysAgo(20), weightKg: 85 })
+    await saveWeightEntry({ date: todayIso(), weightKg: 82 })
+    renderAppAt('/trends')
+
+    await user.click(await screen.findByRole('button', { name: '1M' }))
+    await user.click(screen.getByRole('link', { name: 'Calories' }))
+    await user.click(await screen.findByRole('link', { name: 'Trends' }))
+
+    expect(await screen.findByRole('button', { name: '1M' })).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(async () => expect((await loadSettings()).trendRange).toBe('1m'))
+  })
+
   it('says so when a range has no weights', async () => {
     const user = userEvent.setup()
     await saveWeightEntry({ date: daysAgo(300), weightKg: 90 })

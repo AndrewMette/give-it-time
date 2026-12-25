@@ -8,6 +8,7 @@ export const defaultSettings: Settings = {
   untrackedMacros: [],
   showAddedWeight: false,
   hiddenTrendLines: [],
+  trendRange: '3m',
 }
 
 /** Loads saved settings, filling in defaults for anything not yet saved (e.g. settings added in a later version). */

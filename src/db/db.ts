@@ -30,7 +30,12 @@ export interface Settings {
   showAddedWeight: boolean
   /** Lines the user has hidden on the Trends chart; stored as the hidden ones so new lines show by default. */
   hiddenTrendLines: TrendLine[]
+  /** The time range last chosen on the Trends chart. */
+  trendRange: TrendRange
 }
+
+/** A time range on the Trends chart. Stored in settings, so never rename one. */
+export type TrendRange = '1m' | '3m' | '6m' | '1y' | 'all'
 
 /** A line on the Trends chart. Stored in settings, so never rename one. */
 export type TrendLine = 'weight' | 'netCalories'
