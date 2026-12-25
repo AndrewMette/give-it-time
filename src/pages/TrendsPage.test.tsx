@@ -35,8 +35,10 @@ describe('TrendsPage', () => {
     renderAppAt('/trends')
 
     // (2000 + 1400) ÷ 2; today is left out.
-    expect(await screen.findByLabelText('Average net calories')).toHaveTextContent('1700 cal net per day on average · 2 days logged')
+    expect(await screen.findByLabelText('Average net calories')).toHaveTextContent('1700 net cal/day on avg')
     expect(screen.getByLabelText('Weight change')).toHaveTextContent('−2.2 lb')
+    // Both on one line, separated by a dot.
+    expect(screen.getByLabelText('Weight change').parentElement).toHaveTextContent(/^−2\.2 lb since \S+ · 1700 net cal\/day on avg$/)
     expect(screen.getByText('Weight (lb)')).toBeInTheDocument()
     expect(screen.getByText('Net calories (7-day avg)')).toBeInTheDocument()
     expect(document.querySelectorAll('.MuiLineChart-line')).toHaveLength(2)
@@ -91,7 +93,7 @@ describe('TrendsPage', () => {
     await logFood(daysAgo(1), 2100)
     renderAppAt('/trends')
 
-    expect(await screen.findByLabelText('Average net calories')).toHaveTextContent('2100 cal')
+    expect(await screen.findByLabelText('Average net calories')).toHaveTextContent('2100 net cal/day on avg')
     expect(screen.queryByText(/Record at least two weights/)).not.toBeInTheDocument()
     // One weigh-in and a lone day of calories, each needing a mark to be seen.
     expect(document.querySelectorAll('.MuiLineChart-mark')).toHaveLength(2)
@@ -106,8 +108,9 @@ describe('TrendsPage', () => {
     renderAppAt('/trends')
 
     expect(await screen.findByRole('button', { name: '3M' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByLabelText('Weight change')).toHaveTextContent('−3.0 kg since')
-    expect(screen.getByLabelText('Weight change')).toHaveTextContent('now 82.0 kg')
+    const since = new Intl.DateTimeFormat(undefined, { month: '2-digit', day: '2-digit', year: '2-digit' })
+    const [year, month, day] = daysAgo(60).split('-').map(Number)
+    expect(screen.getByLabelText('Weight change')).toHaveTextContent(`−3.0 kg since ${since.format(new Date(year, month - 1, day))}`)
     expect(document.querySelector('.MuiLineChart-line')).not.toBeNull()
     // One point per weigh-in in the last 3 months; the one from 200 days ago is left out.
     expect(document.querySelectorAll('.MuiLineChart-mark')).toHaveLength(3)

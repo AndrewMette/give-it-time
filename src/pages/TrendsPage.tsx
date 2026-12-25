@@ -41,6 +41,8 @@ function toLocalDate(isoDate: IsoDate): Date {
 
 // e.g. "10/4" (the order follows the device locale, e.g. "4/10" in the UK).
 const tickFormat = new Intl.DateTimeFormat(undefined, { month: 'numeric', day: 'numeric' })
+// e.g. "03/23/26", short enough to keep the summary on one line on a phone.
+const shortDateFormat = new Intl.DateTimeFormat(undefined, { month: '2-digit', day: '2-digit', year: '2-digit' })
 
 /** e.g. "−4.2 lb" or "+1.0 kg". */
 function formatChange(changeKg: number, unit: Parameters<typeof formatWeight>[1]): string {
@@ -120,6 +122,9 @@ export default function TrendsPage() {
   const averageData = dates.map((date) => averageByDate.get(date) ?? null)
   // A week with nothing logged breaks the calorie line, so a lone stretch of a day needs a mark to show.
   const isolated = (index: number) => averageData[index - 1] == null && averageData[index + 1] == null
+
+  const weightSummary = showWeight && first !== undefined && last !== undefined
+  const calorieSummary = showCalories && visibleCalories.length > 0
 
   const lines: { id: TrendLine; label: string; color: string }[] = [
     { id: 'weight', label: `Weight (${weightUnit})`, color: primaryColors[scheme] },
@@ -242,21 +247,30 @@ export default function TrendsPage() {
               <Typography color="text.secondary">Choose a line above to see the chart.</Typography>
             ) : dates.length > 0 ? (
               <>
-                {showWeight && first && last && (
-                  <Typography aria-label="Weight change">
-                    <strong>{formatChange(last.weightKg - first.weightKg, weightUnit)}</strong>{' '}
-                    <Typography component="span" color="text.secondary">
-                      since {formatIsoDate(first.date)} · now {formatWeight(last.weightKg, weightUnit)}
-                    </Typography>
-                  </Typography>
-                )}
-                {showCalories && visibleCalories.length > 0 && (
-                  <Typography aria-label="Average net calories">
-                    <strong>{formatCalories(averageNet)}</strong>{' '}
-                    <Typography component="span" color="text.secondary">
-                      net per day on average · {visibleCalories.length}{' '}
-                      {visibleCalories.length === 1 ? 'day' : 'days'} logged
-                    </Typography>
+                {/* One line on most phones; if it must wrap, each phrase stays whole and it breaks at the "·". */}
+                {(weightSummary || calorieSummary) && (
+                  <Typography>
+                    {weightSummary && first && last && (
+                      <Box component="span" aria-label="Weight change" sx={{ whiteSpace: 'nowrap' }}>
+                        <strong>{formatChange(last.weightKg - first.weightKg, weightUnit)}</strong>{' '}
+                        <Typography component="span" color="text.secondary">
+                          since {shortDateFormat.format(toLocalDate(first.date))}
+                        </Typography>
+                      </Box>
+                    )}
+                    {weightSummary && calorieSummary && (
+                      <Typography component="span" color="text.secondary">
+                        {' · '}
+                      </Typography>
+                    )}
+                    {calorieSummary && (
+                      <Box component="span" aria-label="Average net calories" sx={{ whiteSpace: 'nowrap' }}>
+                        <strong>{Math.round(averageNet)}</strong>{' '}
+                        <Typography component="span" color="text.secondary">
+                          net cal/day on avg
+                        </Typography>
+                      </Box>
+                    )}
                   </Typography>
                 )}
                 <LineChart
