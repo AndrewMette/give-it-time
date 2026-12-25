@@ -7,6 +7,7 @@ export const defaultSettings: Settings = {
   distanceUnit: 'mi',
   untrackedMacros: [],
   showAddedWeight: false,
+  hiddenTrendLines: [],
 }
 
 /** Loads saved settings, filling in defaults for anything not yet saved (e.g. settings added in a later version). */

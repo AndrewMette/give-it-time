@@ -1,9 +1,9 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { addDays, todayIso } from '../dates'
 import { saveExerciseLogEntry } from '../db/exerciseLog'
 import { saveFoodLogEntry } from '../db/foodLog'
-import { defaultSettings, saveSettings } from '../db/settings'
+import { defaultSettings, loadSettings, saveSettings } from '../db/settings'
 import { saveWeightEntry } from '../db/weightEntries'
 import { renderAppAt } from '../test/renderWithRouter'
 import { resetDb } from '../test/resetDb'
@@ -42,6 +42,48 @@ describe('TrendsPage', () => {
     expect(document.querySelectorAll('.MuiLineChart-line')).toHaveLength(2)
     // Marks for the two weigh-ins; the calorie average is a line without them.
     expect(document.querySelectorAll('.MuiLineChart-mark')).toHaveLength(2)
+  })
+
+  it('lets the user choose which lines to show', async () => {
+    const user = userEvent.setup()
+    await saveWeightEntry({ date: daysAgo(10), weightKg: 80 })
+    await saveWeightEntry({ date: todayIso(), weightKg: 79 })
+    await logFood(daysAgo(3), 2000)
+    await logFood(daysAgo(2), 1800)
+    renderAppAt('/trends')
+
+    const weight = await screen.findByRole('button', { name: 'Weight (lb)' })
+    const calories = screen.getByRole('button', { name: 'Net calories (7-day avg)' })
+    expect(weight).toHaveAttribute('aria-pressed', 'true')
+    expect(calories).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(weight)
+    expect(weight).toHaveAttribute('aria-pressed', 'false')
+    expect(document.querySelectorAll('.MuiLineChart-line')).toHaveLength(1)
+    expect(screen.queryByLabelText('Weight change')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Average net calories')).toBeInTheDocument()
+    await waitFor(async () => expect((await loadSettings()).hiddenTrendLines).toEqual(['weight']))
+
+    await user.click(calories)
+    expect(screen.getByText('Choose a line above to see the chart.')).toBeInTheDocument()
+    expect(document.querySelector('.MuiLineChart-line')).toBeNull()
+    await user.click(calories)
+
+    await user.click(weight)
+    expect(document.querySelectorAll('.MuiLineChart-line')).toHaveLength(2)
+    await waitFor(async () => expect((await loadSettings()).hiddenTrendLines).toEqual([]))
+  })
+
+  it('remembers hidden lines', async () => {
+    await saveSettings({ ...defaultSettings, hiddenTrendLines: ['netCalories'] })
+    await saveWeightEntry({ date: daysAgo(10), weightKg: 80 })
+    await saveWeightEntry({ date: todayIso(), weightKg: 79 })
+    await logFood(daysAgo(2), 1800)
+    renderAppAt('/trends')
+
+    expect(await screen.findByRole('button', { name: 'Net calories (7-day avg)' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByLabelText('Average net calories')).not.toBeInTheDocument()
+    expect(document.querySelectorAll('.MuiLineChart-line')).toHaveLength(1)
   })
 
   it('charts net calories with only one weight', async () => {

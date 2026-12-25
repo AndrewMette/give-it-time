@@ -10,7 +10,7 @@ describe('settings', () => {
   })
 
   it('loads what was saved', async () => {
-    const settings: Settings = { weightUnit: 'kg', distanceUnit: 'km', untrackedMacros: ['fiberG'], showAddedWeight: true }
+    const settings: Settings = { weightUnit: 'kg', distanceUnit: 'km', untrackedMacros: ['fiberG'], showAddedWeight: true, hiddenTrendLines: ['weight'] }
     await saveSettings(settings)
     expect(await loadSettings()).toEqual(settings)
   })

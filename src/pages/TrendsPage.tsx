@@ -1,14 +1,17 @@
+import Box from '@mui/material/Box'
+import Chip from '@mui/material/Chip'
 import Stack from '@mui/material/Stack'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
 import { useColorScheme } from '@mui/material/styles'
-import { LineChart } from '@mui/x-charts/LineChart'
+import { LineChart, type LineSeries } from '@mui/x-charts/LineChart'
+import type { YAxis } from '@mui/x-charts/models'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { addDays, formatIsoDate, todayIso, toIsoDate } from '../dates'
 import { listDailyNetCalories, type DailyNetCalories } from '../db/dailyCalories'
-import type { IsoDate, WeightEntry } from '../db/db'
+import type { IsoDate, TrendLine, WeightEntry } from '../db/db'
 import { listWeightEntries } from '../db/weightEntries'
 import { formatCalories } from '../foods/nutrition'
 import { useSettings } from '../settings/SettingsContext'
@@ -68,7 +71,11 @@ async function loadTrends(): Promise<TrendData> {
 }
 
 export default function TrendsPage() {
-  const { weightUnit } = useSettings().settings
+  const { settings, updateSettings } = useSettings()
+  const { weightUnit, hiddenTrendLines } = settings
+  const shows = (line: TrendLine) => !hiddenTrendLines.includes(line)
+  const showWeight = shows('weight')
+  const showCalories = shows('netCalories')
   const { mode, systemMode } = useColorScheme()
   // The chart draws with SVG attributes, which can't use the theme's CSS variables, so pass the current scheme's colors.
   const scheme = (mode === 'system' ? systemMode : mode) ?? 'light'
@@ -101,14 +108,76 @@ export default function TrendsPage() {
   const caloriePadding = Math.max(calorieRange * 0.15, (MIN_CALORIE_SPAN - calorieRange) / 2)
   const averageNet = visibleCalories.reduce((sum, day) => sum + day.net, 0) / visibleCalories.length
 
-  // Both lines share the x-axis, so each date with either value gets a point, and the other series is null there.
-  const dates = [...new Set([...visible.map((entry) => entry.date), ...visibleAverages.map((day) => day.date)])].sort()
+  // The lines share the x-axis, so each date with a shown value gets a point, and the other series is null there.
+  const dates = [
+    ...new Set([
+      ...(showWeight ? visible.map((entry) => entry.date) : []),
+      ...(showCalories ? visibleAverages.map((day) => day.date) : []),
+    ]),
+  ].sort()
   const weightByDate = new Map(visible.map((entry) => [entry.date, fromKg(entry.weightKg, weightUnit)]))
   const averageByDate = new Map(visibleAverages.map((day) => [day.date, day.value]))
   const weightData = dates.map((date) => weightByDate.get(date) ?? null)
   const averageData = dates.map((date) => averageByDate.get(date) ?? null)
   // A week with nothing logged breaks the calorie line, so a lone stretch of a day needs a mark to show.
   const isolated = (index: number) => averageData[index - 1] == null && averageData[index + 1] == null
+
+  const lines: { id: TrendLine; label: string; color: string }[] = [
+    { id: 'weight', label: `Weight (${weightUnit})`, color: primaryColors[scheme] },
+    { id: 'netCalories', label: 'Net calories (7-day avg)', color: accentColors[scheme] },
+  ]
+
+  const yAxes: YAxis[] = []
+  const series: LineSeries[] = []
+  if (showWeight) {
+    yAxes.push({
+      id: 'weight',
+      position: 'left',
+      ...(values.length > 0 && {
+        min: Math.floor(Math.min(...values) - padding),
+        max: Math.ceil(Math.max(...values) + padding),
+      }),
+      width: 44,
+    })
+    series.push({
+      data: weightData,
+      yAxisId: 'weight',
+      label: `Weight (${weightUnit})`,
+      color: primaryColors[scheme],
+      curve: 'linear',
+      // Weigh-ins are usually a few days apart, so bridge the days between them.
+      connectNulls: true,
+      // Points help with a few weigh-ins but clutter the line with many.
+      showMark: visible.length <= 31,
+      valueFormatter: (value) => (value === null ? null : `${value.toFixed(1)} ${weightUnit}`),
+    })
+  }
+  if (showCalories) {
+    yAxes.push({
+      id: 'calories',
+      position: 'right',
+      ...(averageValues.length > 0 && {
+        min: Math.floor((Math.min(...averageValues) - caloriePadding) / 100) * 100,
+        max: Math.ceil((Math.max(...averageValues) + caloriePadding) / 100) * 100,
+      }),
+      width: 48,
+    })
+    series.push({
+      data: averageData,
+      yAxisId: 'calories',
+      label: 'Net calories, 7-day average',
+      color: accentColors[scheme],
+      curve: 'linear',
+      showMark: ({ index }) => isolated(index),
+      valueFormatter: (value) => (value === null ? null : formatCalories(value)),
+    })
+  }
+
+  function toggleLine(line: TrendLine) {
+    updateSettings({
+      hiddenTrendLines: shows(line) ? [...hiddenTrendLines, line] : hiddenTrendLines.filter((hidden) => hidden !== line),
+    })
+  }
 
   return (
     <Stack spacing={3}>
@@ -142,9 +211,39 @@ export default function TrendsPage() {
               ))}
             </ToggleButtonGroup>
 
-            {dates.length > 0 ? (
+            {/* Doubles as the chart's legend. */}
+            <Stack direction="row" spacing={1} role="group" aria-label="Lines shown" sx={{ flexWrap: 'wrap' }}>
+              {lines.map((line) => {
+                const shown = shows(line.id)
+                return (
+                  <Chip
+                    key={line.id}
+                    label={line.label}
+                    variant={shown ? 'filled' : 'outlined'}
+                    aria-pressed={shown}
+                    onClick={() => toggleLine(line.id)}
+                    icon={
+                      <Box
+                        component="span"
+                        sx={{
+                          width: 12,
+                          height: 12,
+                          borderRadius: '50%',
+                          flexShrink: 0,
+                          ...(shown ? { bgcolor: line.color } : { border: 2, borderColor: line.color }),
+                        }}
+                      />
+                    }
+                  />
+                )
+              })}
+            </Stack>
+
+            {!showWeight && !showCalories ? (
+              <Typography color="text.secondary">Choose a line above to see the chart.</Typography>
+            ) : dates.length > 0 ? (
               <>
-                {first && last && (
+                {showWeight && first && last && (
                   <Typography aria-label="Weight change">
                     <strong>{formatChange(last.weightKg - first.weightKg, weightUnit)}</strong>{' '}
                     <Typography component="span" color="text.secondary">
@@ -152,7 +251,7 @@ export default function TrendsPage() {
                     </Typography>
                   </Typography>
                 )}
-                {visibleCalories.length > 0 && (
+                {showCalories && visibleCalories.length > 0 && (
                   <Typography aria-label="Average net calories">
                     <strong>{formatCalories(averageNet)}</strong>{' '}
                     <Typography component="span" color="text.secondary">
@@ -163,8 +262,9 @@ export default function TrendsPage() {
                 )}
                 <LineChart
                   height={468}
+                  hideLegend
                   grid={{ horizontal: true }}
-                  margin={{ left: 0, right: 0 }}
+                  margin={{ left: showWeight ? 0 : 20, right: showCalories ? 0 : 8 }}
                   xAxis={[
                     {
                       data: dates.map(toLocalDate),
@@ -174,49 +274,8 @@ export default function TrendsPage() {
                         context.location === 'tick' ? tickFormat.format(date) : formatIsoDate(toIsoDate(date)),
                     },
                   ]}
-                  yAxis={[
-                    {
-                      id: 'weight',
-                      position: 'left',
-                      ...(values.length > 0 && {
-                        min: Math.floor(Math.min(...values) - padding),
-                        max: Math.ceil(Math.max(...values) + padding),
-                      }),
-                      width: 44,
-                    },
-                    {
-                      id: 'calories',
-                      position: 'right',
-                      ...(averageValues.length > 0 && {
-                        min: Math.floor((Math.min(...averageValues) - caloriePadding) / 100) * 100,
-                        max: Math.ceil((Math.max(...averageValues) + caloriePadding) / 100) * 100,
-                      }),
-                      width: 48,
-                    },
-                  ]}
-                  series={[
-                    {
-                      data: weightData,
-                      yAxisId: 'weight',
-                      label: `Weight (${weightUnit})`,
-                      color: primaryColors[scheme],
-                      curve: 'linear',
-                      // Weigh-ins are usually a few days apart, so bridge the days between them.
-                      connectNulls: true,
-                      // Points help with a few weigh-ins but clutter the line with many.
-                      showMark: visible.length <= 31,
-                      valueFormatter: (value) => (value === null ? null : `${value.toFixed(1)} ${weightUnit}`),
-                    },
-                    {
-                      data: averageData,
-                      yAxisId: 'calories',
-                      label: (location) => (location === 'legend' ? 'Net calories (7-day avg)' : 'Net calories, 7-day average'),
-                      color: accentColors[scheme],
-                      curve: 'linear',
-                      showMark: ({ index }) => isolated(index),
-                      valueFormatter: (value) => (value === null ? null : formatCalories(value)),
-                    },
-                  ]}
+                  yAxis={yAxes}
+                  series={series}
                 />
               </>
             ) : (

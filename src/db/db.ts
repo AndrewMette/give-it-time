@@ -28,7 +28,12 @@ export interface Settings {
   untrackedMacros: Macro[]
   /** Whether walking and jogging ask for weight carried (a weighted vest or pack). Off by default, as most people don't. */
   showAddedWeight: boolean
+  /** Lines the user has hidden on the Trends chart; stored as the hidden ones so new lines show by default. */
+  hiddenTrendLines: TrendLine[]
 }
+
+/** A line on the Trends chart. Stored in settings, so never rename one. */
+export type TrendLine = 'weight' | 'netCalories'
 
 /** Nutrition for one serving of a food. */
 export interface Nutrients {
