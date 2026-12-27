@@ -136,8 +136,7 @@ describe('CaloriesPage', () => {
     await saveSettings({ ...defaultSettings, untrackedMacros: ['fiberG'] })
     renderAppAt('/log-food')
 
-    // With no saved foods, the form starts on "Other item".
-    await user.type(await screen.findByRole('textbox', { name: /Name/ }), 'Latte')
+    await user.type(await screen.findByRole('combobox', { name: 'Food' }), 'Latte')
     await user.type(screen.getByRole('spinbutton', { name: /Calories/ }), '190')
     await user.type(screen.getByRole('spinbutton', { name: 'Protein' }), '12')
     expect(screen.queryByRole('spinbutton', { name: 'Fiber' })).not.toBeInTheDocument()
@@ -147,6 +146,41 @@ describe('CaloriesPage', () => {
     const [saved] = await listFoodLogEntries(todayIso())
     expect(saved).toMatchObject({ name: 'Latte', calories: 190, proteinG: 12, carbsG: 0, fatG: 0, fiberG: 0 })
     expect(saved.foodId).toBeUndefined()
+  })
+
+  it('asks for calories when the typed name is not a saved food', async () => {
+    const user = userEvent.setup()
+    await saveFood(banana)
+    renderAppAt('/log-food')
+
+    const food = await screen.findByRole('combobox', { name: 'Food' })
+    expect(screen.queryByRole('spinbutton', { name: /Calories/ })).not.toBeInTheDocument()
+    await user.type(food, 'Banana split')
+    expect(screen.getByText('Not one of your foods. Enter its calories below.')).toBeInTheDocument()
+    expect(screen.queryByRole('spinbutton', { name: 'Amount' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Log' })).toBeDisabled()
+    await user.type(screen.getByRole('spinbutton', { name: /Calories/ }), '450')
+    await user.click(screen.getByRole('button', { name: 'Log' }))
+
+    expect(await entryRow('Banana split')).toHaveTextContent('450 cal')
+    const [saved] = await listFoodLogEntries(todayIso())
+    expect(saved.foodId).toBeUndefined()
+  })
+
+  it("picks a saved food when its name is typed exactly, in any case", async () => {
+    const user = userEvent.setup()
+    await saveFood(banana)
+    renderAppAt('/log-food')
+
+    const food = await screen.findByRole('combobox', { name: 'Food' })
+    await user.type(food, 'banana')
+    expect(screen.getByRole('spinbutton', { name: 'Amount' })).toHaveValue(1)
+    expect(screen.queryByRole('spinbutton', { name: /Calories/ })).not.toBeInTheDocument()
+
+    // Typing on past the name makes it a new item again.
+    await user.type(food, ' bread')
+    expect(screen.queryByRole('spinbutton', { name: 'Amount' })).not.toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: /Calories/ })).toBeInTheDocument()
   })
 
   it('keeps what was logged when the food is later changed', async () => {

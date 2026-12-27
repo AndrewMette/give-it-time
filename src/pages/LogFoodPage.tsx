@@ -3,8 +3,6 @@ import Autocomplete from '@mui/material/Autocomplete'
 import InputAdornment from '@mui/material/InputAdornment'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
-import ToggleButton from '@mui/material/ToggleButton'
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -26,8 +24,6 @@ import {
 import { useFoods } from '../foods/useFoods'
 import { useSettings } from '../settings/SettingsContext'
 
-type Mode = 'saved' | 'other'
-
 /** The amount to suggest when a food is picked: one serving. */
 function defaultAmount(food: Food): string {
   return String(food.kind === 'basic' ? food.servingAmount : 1)
@@ -44,26 +40,39 @@ function LogFoodForm({ foods }: { foods: Food[] }) {
   const { date, isToday } = useLogDate()
   const macros = trackedMacros(useSettings().settings)
   const foodsById = useMemo(() => indexFoods(foods), [foods])
-  const [mode, setMode] = useState<Mode>(foods.length > 0 ? 'saved' : 'other')
   const [saving, setSaving] = useState(false)
 
-  // "My foods"
+  // What's typed in the Food box: a saved food's name once one is picked, otherwise the name of a new item.
+  const [name, setName] = useState('')
+  // A saved food
   const [foodId, setFoodId] = useState<string | null>(null)
   const [amount, setAmount] = useState('')
-  // "Other item"
-  const [name, setName] = useState('')
+  // A new item, filled in by hand
   const [calories, setCalories] = useState('')
   const [macroValues, setMacroValues] = useState(() => initialMacroValues())
 
   const food = foodId ? foodsById.get(foodId) : undefined
+  const isNewItem = !food && name.trim() !== ''
   const amountValue = Number(amount)
   const amountValid = amount.trim() !== '' && amountValue > 0
   const savedNutrients = food && amountValid ? ingredientNutrients({ foodId: food.id, amount: amountValue }, foodsById) : undefined
 
-  const isValid =
-    mode === 'saved'
-      ? savedNutrients !== undefined
-      : name.trim() !== '' && calories.trim() !== '' && Number(calories) >= 0 && macroValuesValid(macroValues, macros)
+  const isValid = food
+    ? savedNutrients !== undefined
+    : isNewItem && calories.trim() !== '' && Number(calories) >= 0 && macroValuesValid(macroValues, macros)
+
+  function selectFood(selected: Food | null) {
+    if (selected?.id === foodId) return
+    setFoodId(selected?.id ?? null)
+    setAmount(selected ? defaultAmount(selected) : '')
+  }
+
+  /** Typing a saved food's exact name (any case) picks it, so it isn't logged by accident as a new item. */
+  function handleNameTyped(typed: string) {
+    setName(typed)
+    const key = typed.trim().toLowerCase()
+    selectFood((food && food.name.toLowerCase() === key ? food : foods.find((f) => f.name.toLowerCase() === key)) ?? null)
+  }
 
   /** Tracked macros come from the form (blank = 0). Untracked ones aren't asked for, so they're 0. */
   function otherNutrients(): Nutrients {
@@ -82,7 +91,7 @@ function LogFoodForm({ foods }: { foods: Food[] }) {
     if (!isValid) return
     const base = { id: crypto.randomUUID(), date, loggedAt: Date.now() }
     const entry: FoodLogEntry =
-      mode === 'saved' && food && savedNutrients
+      food && savedNutrients
         ? { ...base, ...savedNutrients, name: food.name, foodId: food.id, amount: amountValue, unit: unitLabel(food) }
         : { ...base, ...otherNutrients(), name: name.trim() }
     setSaving(true)
@@ -102,78 +111,77 @@ function LogFoodForm({ foods }: { foods: Food[] }) {
         </Typography>
         <Typography color="text.secondary">{isToday ? `Today, ${formatIsoDate(date)}` : formatIsoDate(date)}</Typography>
       </Stack>
-      <ToggleButtonGroup
-        aria-label="What to log"
-        exclusive
-        fullWidth
-        value={mode}
-        onChange={(_, value: Mode | null) => value && setMode(value)}
-      >
-        <ToggleButton value="saved" sx={{ textTransform: 'none' }}>
-          My foods
-        </ToggleButton>
-        <ToggleButton value="other" sx={{ textTransform: 'none' }}>
-          Other item
-        </ToggleButton>
-      </ToggleButtonGroup>
+      <Autocomplete
+        freeSolo
+        options={foods}
+        value={food ?? null}
+        inputValue={name}
+        onChange={(_, selected) => {
+          // A string means Enter on typed text, which is already in `name`.
+          if (typeof selected === 'string') return
+          selectFood(selected)
+          setName(selected?.name ?? '')
+        }}
+        onInputChange={(_, value, reason) => {
+          // The box is controlled; picking an option is handled in onChange, so only follow typing and clearing.
+          if (reason === 'input' || reason === 'clear') handleNameTyped(value)
+        }}
+        getOptionLabel={(option) => (typeof option === 'string' ? option : option.name)}
+        getOptionKey={(option) => (typeof option === 'string' ? option : option.id)}
+        isOptionEqualToValue={(option, value) => typeof value !== 'string' && option.id === value.id}
+        renderInput={(params) => (
+          <TextField
+            {...params}
+            label="Food"
+            helperText={
+              food
+                ? `1 serving = ${describeServing(food)}`
+                : isNewItem
+                  ? 'Not one of your foods. Enter its calories below.'
+                  : foods.length > 0
+                    ? 'Pick one of your foods, or type the name of something else.'
+                    : 'Type the name of what you ate.'
+            }
+          />
+        )}
+      />
 
-      {mode === 'saved' ? (
-        foods.length === 0 ? (
-          <Typography color="text.secondary">
-            You haven&rsquo;t added any foods yet. Add them on the <Link to="/foods">Foods</Link> page to pick them
-            here, or choose Other item.
-          </Typography>
-        ) : (
+      {food ? (
+        <Stack spacing={2}>
+          <TextField
+            label="Amount"
+            type="number"
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            slotProps={{
+              htmlInput: { inputMode: 'decimal', min: 0, step: 'any' },
+              input: { endAdornment: <InputAdornment position="end">{unitLabel(food)}</InputAdornment> },
+            }}
+          />
+          {savedNutrients && (
+            <Typography sx={{ fontWeight: 500 }}>
+              {[formatCalories(savedNutrients.calories), formatMacros(savedNutrients, macros)].filter(Boolean).join(' · ')}
+            </Typography>
+          )}
+        </Stack>
+      ) : (
+        isNewItem && (
           <Stack spacing={2}>
-            <Autocomplete
-              options={foods}
-              value={food ?? null}
-              onChange={(_, selected) => {
-                setFoodId(selected?.id ?? null)
-                setAmount(selected ? defaultAmount(selected) : '')
-              }}
-              getOptionLabel={(option) => option.name}
-              getOptionKey={(option) => option.id}
-              isOptionEqualToValue={(option, value) => option.id === value.id}
-              renderInput={(params) => (
-                <TextField {...params} label="Food" helperText={food && `1 serving = ${describeServing(food)}`} />
-              )}
-            />
             <TextField
-              label="Amount"
+              label="Calories"
               type="number"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              disabled={!food}
-              slotProps={{
-                htmlInput: { inputMode: 'decimal', min: 0, step: 'any' },
-                input: food && { endAdornment: <InputAdornment position="end">{unitLabel(food)}</InputAdornment> },
-              }}
+              value={calories}
+              onChange={(event) => setCalories(event.target.value)}
+              required
+              slotProps={{ htmlInput: { inputMode: 'decimal', min: 0, step: 'any' } }}
             />
-            {savedNutrients && (
-              <Typography sx={{ fontWeight: 500 }}>
-                {[formatCalories(savedNutrients.calories), formatMacros(savedNutrients, macros)].filter(Boolean).join(' · ')}
-              </Typography>
-            )}
+            <MacroFields
+              macros={macros}
+              values={macroValues}
+              onChange={(key, value) => setMacroValues((current) => ({ ...current, [key]: value }))}
+            />
           </Stack>
         )
-      ) : (
-        <Stack spacing={2}>
-          <TextField label="Name" value={name} onChange={(event) => setName(event.target.value)} required />
-          <TextField
-            label="Calories"
-            type="number"
-            value={calories}
-            onChange={(event) => setCalories(event.target.value)}
-            required
-            slotProps={{ htmlInput: { inputMode: 'decimal', min: 0, step: 'any' } }}
-          />
-          <MacroFields
-            macros={macros}
-            values={macroValues}
-            onChange={(key, value) => setMacroValues((current) => ({ ...current, [key]: value }))}
-          />
-        </Stack>
       )}
 
       <Stack direction="row" spacing={2}>
