@@ -1,0 +1,144 @@
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { addDays, todayIso } from '../dates'
+import type { Profile } from '../db/db'
+import { loadProfile, saveProfile } from '../db/profile'
+import { defaultSettings, loadSettings, saveSettings } from '../db/settings'
+import { listWeightEntries, saveWeightEntry } from '../db/weightEntries'
+import { renderAppAt } from '../test/renderWithRouter'
+import { resetDb } from '../test/resetDb'
+import { toKg } from '../units'
+
+beforeEach(resetDb)
+
+const profile: Profile = { heightCm: 178, birthDate: '1990-05-14', sex: 'male' }
+
+describe('first weight', () => {
+  // These start with a profile, so the weight step is the only one.
+  beforeEach(() => saveProfile(profile))
+
+  it('requires a weight before showing the app when none is recorded', async () => {
+    renderAppAt('/foods', { requireSetup: true })
+
+    expect(await screen.findByRole('heading', { name: 'Welcome to Give It Time' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Foods' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+  })
+
+  it("records today's weight and then opens the app", async () => {
+    const user = userEvent.setup()
+    renderAppAt('/foods', { requireSetup: true })
+
+    await user.type(await screen.findByRole('spinbutton', { name: /Current weight/ }), '181.4')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(await screen.findByRole('heading', { name: 'Foods' })).toBeInTheDocument()
+    const [entry] = await listWeightEntries()
+    expect(entry.date).toBe(todayIso())
+    expect(entry.weightKg).toBeCloseTo(toKg(181.4, 'lb'))
+  })
+
+  it('lets the user choose kilograms, which also becomes their unit setting', async () => {
+    const user = userEvent.setup()
+    renderAppAt('/weight', { requireSetup: true })
+
+    expect(await screen.findByRole('button', { name: 'Pounds (lb)' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Kilograms (kg)' }))
+    expect(screen.getByRole('button', { name: 'Kilograms (kg)' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.type(screen.getByRole('spinbutton', { name: /Current weight/ }), '82.5')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(await screen.findByText('82.5 kg')).toBeInTheDocument()
+    expect((await listWeightEntries())[0].weightKg).toBe(82.5)
+    await waitFor(async () => expect((await loadSettings()).weightUnit).toBe('kg'))
+  })
+
+  it('skips straight to the app when a weight is already recorded', async () => {
+    await saveWeightEntry({ date: '2026-12-01', weightKg: 80 })
+    renderAppAt('/foods', { requireSetup: true })
+
+    expect(await screen.findByRole('heading', { name: 'Foods' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Welcome to Give It Time' })).not.toBeInTheDocument()
+  })
+})
+
+describe('profile', () => {
+  it('asks a new user for their weight, then their profile, then opens the app', async () => {
+    const user = userEvent.setup()
+    renderAppAt('/foods', { requireSetup: true })
+
+    await user.type(await screen.findByRole('spinbutton', { name: /Current weight/ }), '181.4')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(await screen.findByRole('heading', { name: 'About you' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    const continueButton = screen.getByRole('button', { name: 'Continue' })
+    expect(continueButton).toBeDisabled()
+
+    await user.type(screen.getByRole('spinbutton', { name: 'Feet' }), '5')
+    await user.type(screen.getByRole('spinbutton', { name: 'Inches' }), '10')
+    await user.type(screen.getByLabelText('Date of birth'), '1990-05-14')
+    expect(continueButton).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Female' }))
+    await user.click(continueButton)
+
+    expect(await screen.findByRole('heading', { name: 'Foods' })).toBeInTheDocument()
+    const saved = await loadProfile()
+    expect(saved).toMatchObject({ birthDate: '1990-05-14', sex: 'female' })
+    expect(saved?.heightCm).toBeCloseTo(177.8)
+  })
+
+  it('asks only for the profile when a weight is already recorded', async () => {
+    await saveWeightEntry({ date: '2026-12-01', weightKg: 80 })
+    renderAppAt('/foods', { requireSetup: true })
+
+    expect(await screen.findByRole('heading', { name: 'About you' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Welcome to Give It Time' })).not.toBeInTheDocument()
+  })
+
+  it('takes height in centimeters, converting what was entered and saving the unit', async () => {
+    const user = userEvent.setup()
+    await saveWeightEntry({ date: '2026-12-01', weightKg: 80 })
+    renderAppAt('/foods', { requireSetup: true })
+
+    await user.type(await screen.findByRole('spinbutton', { name: 'Feet' }), '6')
+    await user.click(screen.getByRole('button', { name: 'Centimeters' }))
+    const cm = screen.getByRole('spinbutton', { name: 'Centimeters' })
+    expect(cm).toHaveValue(183)
+    await waitFor(async () => expect((await loadSettings()).distanceUnit).toBe('km'))
+
+    await user.clear(cm)
+    await user.type(cm, '165')
+    await user.type(screen.getByLabelText('Date of birth'), '1985-01-02')
+    await user.click(screen.getByRole('button', { name: 'Male' }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(await screen.findByRole('heading', { name: 'Foods' })).toBeInTheDocument()
+    expect(await loadProfile()).toEqual({ heightCm: 165, birthDate: '1985-01-02', sex: 'male' })
+  })
+
+  it('explains a height or date of birth that cannot be right', async () => {
+    const user = userEvent.setup()
+    await saveSettings({ ...defaultSettings, distanceUnit: 'km' })
+    await saveWeightEntry({ date: '2026-12-01', weightKg: 80 })
+    renderAppAt('/foods', { requireSetup: true })
+
+    await user.type(await screen.findByRole('spinbutton', { name: 'Centimeters' }), '17')
+    expect(screen.getByText('Enter a height between 50 cm and 272 cm.')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Date of birth'), addDays(todayIso(), 1))
+    expect(screen.getByText('Enter a date in the past.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Male' }))
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+  })
+
+  it('skips straight to the app when the weight and profile are both recorded', async () => {
+    await saveWeightEntry({ date: '2026-12-01', weightKg: 80 })
+    await saveProfile(profile)
+    renderAppAt('/foods', { requireSetup: true })
+
+    expect(await screen.findByRole('heading', { name: 'Foods' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'About you' })).not.toBeInTheDocument()
+  })
+})

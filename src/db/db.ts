@@ -3,7 +3,7 @@ import type { ActivityId } from '../exercises/activities'
 import type { DistanceUnit, WeightUnit } from '../units'
 
 export const DB_NAME = 'give-it-time'
-export const DB_VERSION = 7
+export const DB_VERSION = 8
 
 /** An ISO calendar date, e.g. "2026-12-22". */
 export type IsoDate = string
@@ -15,6 +15,17 @@ export interface WeightEntry {
   date: IsoDate
   /** Always stored in kilograms; convert with `fromKg`/`toKg` using the user's weight unit. */
   weightKg: number
+}
+
+/** Sex, as used by calorie formulas (which only distinguish these two). Stored, so never rename one. */
+export type Sex = 'female' | 'male'
+
+/** Facts about the user that calorie and weight estimates need. Asked for at startup if missing. */
+export interface Profile {
+  /** Always stored in centimeters; entered and shown in feet and inches or centimeters, per the distance unit. */
+  heightCm: number
+  birthDate: IsoDate
+  sex: Sex
 }
 
 export interface Settings {
@@ -160,6 +171,11 @@ export interface GiveItTimeDB extends DBSchema {
     value: ExerciseLogEntry
     indexes: { byDate: IsoDate }
   }
+  /** Holds a single record under PROFILE_KEY. */
+  profile: {
+    key: string
+    value: Profile
+  }
   /** Holds a single record under SETTINGS_KEY. */
   settings: {
     key: string
@@ -216,6 +232,9 @@ export function getDb(): Promise<IDBPDatabase<GiveItTimeDB>> {
       if (oldVersion < 7) {
         const exerciseLog = db.createObjectStore('exerciseLog', { keyPath: 'id' })
         exerciseLog.createIndex('byDate', 'date')
+      }
+      if (oldVersion < 8) {
+        db.createObjectStore('profile')
       }
     },
   })

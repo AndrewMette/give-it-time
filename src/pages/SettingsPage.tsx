@@ -13,6 +13,7 @@ import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 import AppSnackbar from '../components/AppSnackbar'
 import DeleteAllDataDialog from '../components/DeleteAllDataDialog'
+import ProfileSettings from '../components/profile/ProfileSettings'
 import type { Macro } from '../db/db'
 import { macroDefinitions } from '../foods/macros'
 import { useSettings } from '../settings/SettingsContext'
@@ -22,6 +23,8 @@ export default function SettingsPage() {
   const { settings, updateSettings, deleteAllData } = useSettings()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [deletedNoticeOpen, setDeletedNoticeOpen] = useState(false)
+  // Bumped after deleting all data so the profile form reloads (empty).
+  const [profileKey, setProfileKey] = useState(0)
 
   function setMacroTracked(key: Macro, tracked: boolean) {
     const others = settings.untrackedMacros.filter((macro) => macro !== key)
@@ -32,6 +35,7 @@ export default function SettingsPage() {
     await deleteAllData()
     setConfirmOpen(false)
     setDeletedNoticeOpen(true)
+    setProfileKey((key) => key + 1)
   }
 
   return (
@@ -53,7 +57,7 @@ export default function SettingsPage() {
       </FormControl>
 
       <FormControl>
-        <FormLabel id="distance-unit-label">Distance units</FormLabel>
+        <FormLabel id="distance-unit-label">Distance and height units</FormLabel>
         <RadioGroup
           aria-labelledby="distance-unit-label"
           value={settings.distanceUnit}
@@ -101,12 +105,15 @@ export default function SettingsPage() {
       </FormControl>
 
       <Divider />
+      <ProfileSettings key={profileKey} />
+
+      <Divider />
       <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
         <Typography variant="h6" component="h2">
           Data
         </Typography>
         <Typography color="text.secondary">
-          Your data is stored only on this device. Deleting it removes all weights, foods, recipes, and settings.
+          Your data is stored only on this device. Deleting it removes all weights, foods, recipes, your profile, and settings.
         </Typography>
         <Button color="error" variant="outlined" onClick={() => setConfirmOpen(true)}>
           Delete all data

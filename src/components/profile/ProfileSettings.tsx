@@ -1,0 +1,67 @@
+import Button from '@mui/material/Button'
+import Stack from '@mui/material/Stack'
+import Typography from '@mui/material/Typography'
+import { useEffect, useState, type FormEvent } from 'react'
+import type { Profile } from '../../db/db'
+import { loadProfile, saveProfile } from '../../db/profile'
+import { useSettings } from '../../settings/SettingsContext'
+import AppSnackbar from '../AppSnackbar'
+import ProfileFields from './ProfileFields'
+import { initialProfileValues, profileFromValues, type ProfileValues } from './profileValues'
+
+/** The Settings section for editing the profile asked for at startup. */
+export default function ProfileSettings() {
+  const [saved, setSaved] = useState<Profile | undefined | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    loadProfile().then((profile) => {
+      if (!cancelled) setSaved(profile)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  if (saved === null) return null
+  return <ProfileForm saved={saved} onSaved={setSaved} />
+}
+
+function ProfileForm({ saved, onSaved }: { saved: Profile | undefined; onSaved: (profile: Profile) => void }) {
+  const unit = useSettings().settings.distanceUnit
+  const [values, setValues] = useState(() => initialProfileValues(saved))
+  const [noticeOpen, setNoticeOpen] = useState(false)
+  // Show the saved profile again in the new unit when the distance unit changes (dropping unsaved edits).
+  const [shownUnit, setShownUnit] = useState(unit)
+  if (shownUnit !== unit) {
+    setShownUnit(unit)
+    setValues(initialProfileValues(saved))
+  }
+
+  const profile = profileFromValues(values, unit)
+  // Compares the fields shown, as entered, so a height rounded for display doesn't count as a change.
+  const shown = (v: ProfileValues) => [...(unit === 'mi' ? [v.feet, v.inches] : [v.cm]), v.birthDate, v.sex].join('|')
+  const changed = shown(values) !== shown(initialProfileValues(saved))
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!profile) return
+    await saveProfile(profile)
+    onSaved(profile)
+    setValues(initialProfileValues(profile))
+    setNoticeOpen(true)
+  }
+
+  return (
+    <Stack component="form" spacing={2} onSubmit={handleSubmit} noValidate sx={{ alignItems: 'stretch' }}>
+      <Typography variant="h6" component="h2">
+        About you
+      </Typography>
+      <ProfileFields values={values} unit={unit} onChange={(changes) => setValues((current) => ({ ...current, ...changes }))} />
+      <Button type="submit" variant="outlined" disabled={!profile || !changed} sx={{ alignSelf: 'flex-start' }}>
+        Save
+      </Button>
+      <AppSnackbar open={noticeOpen} message="Saved" onClose={() => setNoticeOpen(false)} />
+    </Stack>
+  )
+}

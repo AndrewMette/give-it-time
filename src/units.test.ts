@@ -1,4 +1,7 @@
 import {
+  cmToFeetInches,
+  feetInchesToCm,
+  formatHeight,
   elevationUnit,
   formatDistance,
   formatElevation,
@@ -65,5 +68,19 @@ describe('elevation', () => {
   it('formats whole feet or meters', () => {
     expect(formatElevation(toMeters(250, 'mi'), 'mi')).toBe('250 ft')
     expect(formatElevation(76.4, 'km')).toBe('76 m')
+  })
+})
+
+describe('body height', () => {
+  it('converts feet and inches to centimeters and back, to the nearest inch', () => {
+    expect(feetInchesToCm(5, 10)).toBeCloseTo(177.8)
+    expect(cmToFeetInches(177.8)).toEqual({ feet: 5, inches: 10 })
+    // 182.8 cm is 71.97 in, which rounds up to 6 ft 0 in rather than 5 ft 12 in.
+    expect(cmToFeetInches(182.8)).toEqual({ feet: 6, inches: 0 })
+  })
+
+  it('formats in feet and inches or centimeters', () => {
+    expect(formatHeight(177.8, 'mi')).toBe('5 ft 10 in')
+    expect(formatHeight(177.8, 'km')).toBe('178 cm')
   })
 })

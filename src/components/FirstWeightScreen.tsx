@@ -1,5 +1,4 @@
 import Button from '@mui/material/Button'
-import Container from '@mui/material/Container'
 import InputAdornment from '@mui/material/InputAdornment'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
@@ -10,6 +9,7 @@ import { useState, type FormEvent } from 'react'
 import { todayIso } from '../dates'
 import { saveWeightEntry } from '../db/weightEntries'
 import { useSettings } from '../settings/SettingsContext'
+import SetupLayout from './SetupLayout'
 import { toKg, weightUnitLabels, type WeightUnit } from '../units'
 
 interface FirstWeightScreenProps {
@@ -38,18 +38,7 @@ export default function FirstWeightScreen({ onSaved }: FirstWeightScreenProps) {
   }
 
   return (
-    <Container
-      component="main"
-      maxWidth="sm"
-      sx={{
-        minHeight: '100dvh',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
-        pt: 'calc(16px + env(safe-area-inset-top))',
-        pb: 'calc(16px + env(safe-area-inset-bottom))',
-      }}
-    >
+    <SetupLayout>
       <Stack component="form" spacing={3} onSubmit={handleSubmit} noValidate>
         <Stack spacing={1}>
           <Typography variant="h5" component="h1">
@@ -91,6 +80,6 @@ export default function FirstWeightScreen({ onSaved }: FirstWeightScreenProps) {
           Continue
         </Button>
       </Stack>
-    </Container>
+    </SetupLayout>
   )
 }

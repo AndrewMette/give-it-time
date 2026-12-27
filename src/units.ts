@@ -28,10 +28,10 @@ export const KM_PER_MI = 1.609344
 
 export const M_PER_FT = 0.3048
 
-/** The setting covers both scales: miles with feet, or kilometers with meters. */
+/** The setting covers every scale: miles with feet (and inches for body height), or kilometers with meters (and centimeters). */
 export const distanceUnitLabels: Record<DistanceUnit, string> = {
-  mi: 'Miles and feet (mi, ft)',
-  km: 'Kilometers and meters (km, m)',
+  mi: 'Imperial (mi, ft, in)',
+  km: 'Metric (km, m, cm)',
 }
 
 export type ElevationUnit = 'ft' | 'm'
@@ -74,4 +74,24 @@ export function fromMeters(meters: number, unit: DistanceUnit): number {
 /** Formats a stored height, rounded to whole feet or meters, e.g. "250 ft". */
 export function formatElevation(meters: number, unit: DistanceUnit): string {
   return `${Math.round(fromMeters(meters, unit))} ${elevationUnit(unit)}`
+}
+
+export const CM_PER_IN = 2.54
+
+/** Converts a body height entered in feet and inches to centimeters, the unit heights are stored in. */
+export function feetInchesToCm(feet: number, inches: number): number {
+  return (feet * 12 + inches) * CM_PER_IN
+}
+
+/** Splits a stored height in centimeters into whole feet and inches, rounded to the nearest inch. */
+export function cmToFeetInches(cm: number): { feet: number; inches: number } {
+  const totalInches = Math.round(cm / CM_PER_IN)
+  return { feet: Math.floor(totalInches / 12), inches: totalInches % 12 }
+}
+
+/** Formats a stored body height for the distance unit, e.g. "5 ft 10 in" or "178 cm". */
+export function formatHeight(cm: number, unit: DistanceUnit): string {
+  if (unit === 'km') return `${Math.round(cm)} cm`
+  const { feet, inches } = cmToFeetInches(cm)
+  return `${feet} ft ${inches} in`
 }
