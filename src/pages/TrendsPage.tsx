@@ -11,15 +11,19 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { addDays, formatIsoDate, todayIso, toIsoDate } from '../dates'
 import { listDailyNetCalories, type DailyNetCalories } from '../db/dailyCalories'
-import type { IsoDate, TrendLine, TrendRange, WeightEntry } from '../db/db'
+import type { IsoDate, Profile, TrendLine, TrendRange, WeightEntry } from '../db/db'
+import { loadProfile } from '../db/profile'
+import WeightEstimateCard from '../components/trends/WeightEstimateCard'
 import { defaultSettings } from '../db/settings'
 import { listWeightEntries } from '../db/weightEntries'
 import { formatCalories } from '../foods/nutrition'
 import { useSettings } from '../settings/SettingsContext'
 import { accentColors, primaryColors } from '../theme'
+import { estimateExpenditure, predictWeight } from '../trends/expenditure'
+import { formatChange, formatShortDate, toLocalDate } from '../trends/format'
 import { rollingAverage } from '../trends/rollingAverage'
 import { tickDates, type TickStep } from '../trends/ticks'
-import { formatWeight, fromKg } from '../units'
+import { fromKg } from '../units'
 
 
 /** Daily net calories swing too much to read next to weight, so the chart shows a weekly average. */
@@ -35,42 +39,27 @@ const ranges: { value: TrendRange; label: string; days: number; tick: TickStep }
   { value: '1y', label: '1Y', days: 365, tick: { months: 2 } },
 ]
 
-/** A Date at local midnight; `new Date('YYYY-MM-DD')` would be UTC midnight, a day early west of UTC. */
-function toLocalDate(isoDate: IsoDate): Date {
-  const [year, month, day] = isoDate.split('-').map(Number)
-  return new Date(year, month - 1, day)
-}
-
 // e.g. "10/4" (the order follows the device locale, e.g. "4/10" in the UK).
 const tickFormat = new Intl.DateTimeFormat(undefined, { month: 'numeric', day: 'numeric' })
-// e.g. "03/23/26", short enough to keep the summary on one line on a phone.
-const shortDateFormat = new Intl.DateTimeFormat(undefined, { month: '2-digit', day: '2-digit', year: '2-digit' })
-
-/** e.g. "−4.2 lb" or "+1.0 kg". */
-function formatChange(changeKg: number, unit: Parameters<typeof formatWeight>[1]): string {
-  const value = fromKg(changeKg, unit)
-  const rounded = Math.round(value * 10) / 10
-  const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : '±'
-  return `${sign}${Math.abs(rounded).toFixed(1)} ${unit}`
-}
-
 interface TrendData {
   weights: WeightEntry[]
   /** Complete days only: today is left out, since its net calories are still changing. */
   calories: DailyNetCalories[]
   /** The `AVERAGE_DAYS`-day average net calories for each day, from all complete days (so windows reach before a range). */
   averages: { date: IsoDate; value: number }[]
+  /** Undefined only if setup was skipped (it's asked for at startup). */
+  profile: Profile | undefined
 }
 
 async function loadTrends(): Promise<TrendData> {
-  const [weights, allCalories] = await Promise.all([listWeightEntries(), listDailyNetCalories()])
+  const [weights, allCalories, profile] = await Promise.all([listWeightEntries(), listDailyNetCalories(), loadProfile()])
   const today = todayIso()
   const calories = allCalories.filter((day) => day.date < today)
   const averages = rollingAverage(
     calories.map((day) => ({ date: day.date, value: day.net })),
     AVERAGE_DAYS,
   )
-  return { weights, calories, averages }
+  return { weights, calories, averages, profile }
 }
 
 export default function TrendsPage() {
@@ -180,6 +169,14 @@ export default function TrendsPage() {
     })
   }
 
+  // Uses every weight and complete day, whatever range the chart shows.
+  const today = todayIso()
+  const lastWeight = data?.weights.at(-1)
+  const expenditure =
+    data?.profile && lastWeight ? estimateExpenditure({ profile: data.profile, weights: data.weights, days: data.calories, today }) : undefined
+  const prediction =
+    data && expenditure ? predictWeight({ weights: data.weights, days: data.calories, expenditure: expenditure.estimate, today }) : undefined
+
   function toggleLine(line: TrendLine) {
     updateSettings({
       hiddenTrendLines: shows(line) ? [...hiddenTrendLines, line] : hiddenTrendLines.filter((hidden) => hidden !== line),
@@ -257,7 +254,7 @@ export default function TrendsPage() {
                       <Box component="span" aria-label="Weight change" sx={{ whiteSpace: 'nowrap' }}>
                         <strong>{formatChange(last.weightKg - first.weightKg, weightUnit)}</strong>{' '}
                         <Typography component="span" color="text.secondary">
-                          since {shortDateFormat.format(toLocalDate(first.date))}
+                          since {formatShortDate(first.date)}
                         </Typography>
                       </Box>
                     )}
@@ -302,6 +299,15 @@ export default function TrendsPage() {
             )}
           </Stack>
         )
+      )}
+
+      {expenditure && (
+        <WeightEstimateCard
+          prediction={prediction}
+          weighedInToday={lastWeight?.date === today}
+          expenditure={expenditure}
+          weightUnit={weightUnit}
+        />
       )}
     </Stack>
   )

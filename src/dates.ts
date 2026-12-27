@@ -40,3 +40,21 @@ export function formatIsoDate(isoDate: IsoDate): string {
   // and show the previous day in timezones west of UTC.
   return displayFormat.format(new Date(year, month - 1, day))
 }
+
+/** Whole calendar days from `from` to `to` (negative if `to` is earlier). */
+export function daysBetween(from: IsoDate, to: IsoDate): number {
+  const utc = (isoDate: IsoDate) => {
+    const [year, month, day] = isoDate.split('-').map(Number)
+    // UTC, so a daylight saving change in between doesn't make a day 23 or 25 hours long.
+    return Date.UTC(year, month - 1, day)
+  }
+  return Math.round((utc(to) - utc(from)) / 86_400_000)
+}
+
+/** Age in whole years on `date` for someone born on `birthDate`. */
+export function ageOn(birthDate: IsoDate, date: IsoDate): number {
+  const [birthYear, birthMonth, birthDay] = birthDate.split('-').map(Number)
+  const [year, month, day] = date.split('-').map(Number)
+  const hadBirthday = month > birthMonth || (month === birthMonth && day >= birthDay)
+  return year - birthYear - (hadBirthday ? 0 : 1)
+}

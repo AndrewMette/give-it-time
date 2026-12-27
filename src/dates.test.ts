@@ -1,4 +1,4 @@
-import { addDays, formatIsoDate, isIsoDate, todayIso, toIsoDate } from './dates'
+import { addDays, ageOn, daysBetween, formatIsoDate, isIsoDate, todayIso, toIsoDate } from './dates'
 
 describe('toIsoDate', () => {
   it('uses the local calendar date, even late in the evening', () => {
@@ -47,5 +47,22 @@ describe('addDays', () => {
   it('counts calendar days across daylight saving changes', () => {
     expect(addDays('2026-03-08', 1)).toBe('2026-03-09')
     expect(addDays('2026-11-02', -1)).toBe('2026-11-01')
+  })
+})
+
+describe('daysBetween', () => {
+  it('counts calendar days, across months and daylight saving changes', () => {
+    expect(daysBetween('2026-12-20', '2026-12-27')).toBe(7)
+    expect(daysBetween('2026-12-27', '2026-12-20')).toBe(-7)
+    expect(daysBetween('2026-02-28', '2026-03-09')).toBe(9)
+    expect(daysBetween('2026-11-01', '2026-11-02')).toBe(1)
+  })
+})
+
+describe('ageOn', () => {
+  it('counts whole years, turning over on the birthday', () => {
+    expect(ageOn('1990-05-14', '2026-05-13')).toBe(35)
+    expect(ageOn('1990-05-14', '2026-05-14')).toBe(36)
+    expect(ageOn('1990-05-14', '2026-12-27')).toBe(36)
   })
 })

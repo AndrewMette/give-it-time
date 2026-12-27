@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { addDays, todayIso } from '../dates'
 import { saveExerciseLogEntry } from '../db/exerciseLog'
 import { saveFoodLogEntry } from '../db/foodLog'
+import { saveProfile } from '../db/profile'
 import { defaultSettings, loadSettings, saveSettings } from '../db/settings'
 import { saveWeightEntry } from '../db/weightEntries'
 import { renderAppAt } from '../test/renderWithRouter'
@@ -163,5 +164,56 @@ describe('TrendsPage', () => {
 
     await user.click(await screen.findByRole('button', { name: '1M' }))
     expect(screen.getByText('Nothing recorded in this time range.')).toBeInTheDocument()
+  })
+
+  describe('weight estimate', () => {
+    // Male, 180 cm, 30 this year: at 80 kg, the formula burns 1780 × 1.2 = 2136 cal a day.
+    beforeEach(() => saveProfile({ heightCm: 180, birthDate: `${Number(todayIso().slice(0, 4)) - 30}-01-01`, sex: 'male' }))
+
+    it('estimates weight since the last weigh-in, filling unlogged days with the recent average', async () => {
+      await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
+      await saveWeightEntry({ date: daysAgo(7), weightKg: 80 })
+      // 500 under the formula's burn on the five days logged; the last two days weren't logged.
+      for (const n of [7, 6, 5, 4, 3]) await logFood(daysAgo(n), 1636)
+      renderAppAt('/trends')
+
+      // 7 days × 500 = 3500 cal ≈ 0.45 kg.
+      expect(await screen.findByLabelText('Estimated weight')).toHaveTextContent('79.5 kg')
+      expect(screen.getByText(/^−0\.5 kg since 80\.0 kg on/)).toBeInTheDocument()
+      expect(screen.getByText('7 days since then: 5 logged, 2 assumed to match your recent average.')).toBeInTheDocument()
+      expect(screen.getByLabelText('Daily burn')).toHaveTextContent('2136 cal')
+      expect(screen.getByText(/^From the Mifflin-St Jeor formula/)).toBeInTheDocument()
+    })
+
+    it('blends in what it learns once there are a few weeks of data', async () => {
+      await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
+      // Steady at 80 kg for four weeks on 2400 a day: the learned burn is 2400.
+      for (const n of [28, 21, 14, 7, 1]) await saveWeightEntry({ date: daysAgo(n), weightKg: 80 })
+      for (let n = 1; n <= 28; n++) await logFood(daysAgo(n), 2400)
+      renderAppAt('/trends')
+
+      // Half learned (28 of 56 days): (2400 + 2136) ÷ 2.
+      expect(await screen.findByLabelText('Daily burn')).toHaveTextContent('2268 cal')
+      expect(
+        screen.getByText(/^50% from the 28 days you logged in the last 8 weeks \(2400 cal\), the rest from the Mifflin-St Jeor formula \(2136 cal\)/),
+      ).toBeInTheDocument()
+    })
+
+    it('has nothing to estimate after weighing in today', async () => {
+      await saveWeightEntry({ date: todayIso(), weightKg: 80 })
+      await logFood(daysAgo(1), 2000)
+      renderAppAt('/trends')
+
+      expect(await screen.findByText('You weighed in today, so there’s nothing to estimate.')).toBeInTheDocument()
+      expect(screen.queryByLabelText('Estimated weight')).not.toBeInTheDocument()
+      expect(screen.getByLabelText('Daily burn')).toHaveTextContent('2136 cal')
+    })
+
+    it('asks for food to be logged before estimating', async () => {
+      await saveWeightEntry({ date: daysAgo(3), weightKg: 80 })
+      renderAppAt('/trends')
+
+      expect(await screen.findByText(/to estimate your weight since your last weigh-in/)).toBeInTheDocument()
+    })
   })
 })

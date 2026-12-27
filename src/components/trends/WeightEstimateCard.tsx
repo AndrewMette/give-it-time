@@ -1,0 +1,83 @@
+import Card from '@mui/material/Card'
+import CardContent from '@mui/material/CardContent'
+import Divider from '@mui/material/Divider'
+import Stack from '@mui/material/Stack'
+import Typography from '@mui/material/Typography'
+import { Link } from 'react-router'
+import { formatCalories } from '../../foods/nutrition'
+import { LEARNING_DAYS, type ExpenditureEstimate, type WeightPrediction } from '../../trends/expenditure'
+import { formatChange, formatShortDate } from '../../trends/format'
+import { formatWeight, type WeightUnit } from '../../units'
+
+interface WeightEstimateCardProps {
+  /** Undefined when the last weigh-in is today, or there's no food logged to go on. */
+  prediction: WeightPrediction | undefined
+  /** Whether the last weigh-in is today (so there's nothing to predict). */
+  weighedInToday: boolean
+  expenditure: ExpenditureEstimate
+  weightUnit: WeightUnit
+}
+
+/** Today's predicted weight, and the daily burn it's based on. */
+export default function WeightEstimateCard({ prediction, weighedInToday, expenditure, weightUnit }: WeightEstimateCardProps) {
+  const { learned } = expenditure
+  const estimatedDays = prediction ? prediction.days - prediction.loggedDays : 0
+
+  return (
+    <Card variant="outlined">
+      <CardContent>
+        <Stack spacing={2} divider={<Divider />}>
+          <div>
+            <Typography variant="overline" color="text.secondary" component="h2">
+              Estimated weight today
+            </Typography>
+            {prediction ? (
+              <>
+                <Typography variant="h4" component="p" aria-label="Estimated weight">
+                  {formatWeight(prediction.predictedKg, weightUnit)}
+                </Typography>
+                <Typography color="text.secondary">
+                  {formatChange(prediction.predictedKg - prediction.from.weightKg, weightUnit)} since{' '}
+                  {formatWeight(prediction.from.weightKg, weightUnit)} on {formatShortDate(prediction.from.date)}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {prediction.days} {prediction.days === 1 ? 'day' : 'days'} since then
+                  {estimatedDays === 0
+                    ? ', all with food logged.'
+                    : `: ${prediction.loggedDays} logged, ${estimatedDays} assumed to match your recent average.`}
+                </Typography>
+              </>
+            ) : (
+              <Typography color="text.secondary">
+                {weighedInToday ? (
+                  'You weighed in today, so there’s nothing to estimate.'
+                ) : (
+                  <>
+                    Log food on the <Link to="/">Calories</Link> page to estimate your weight since your last weigh-in.
+                  </>
+                )}
+              </Typography>
+            )}
+          </div>
+
+          <div>
+            <Typography variant="overline" color="text.secondary" component="h2">
+              Daily burn
+            </Typography>
+            <Typography variant="h6" component="p">
+              <span aria-label="Daily burn">{formatCalories(expenditure.estimate)}</span>{' '}
+              <Typography component="span" color="text.secondary">
+                a day before exercise
+              </Typography>
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {learned
+                ? `${Math.round(expenditure.learnedShare * 100)}% from the ${learned.loggedDays} days you logged in the last ${LEARNING_DAYS / 7} weeks (${formatCalories(learned.value)}), the rest from the Mifflin-St Jeor formula (${formatCalories(expenditure.formula)}). The more you log, the more it relies on your logs.`
+                : 'From the Mifflin-St Jeor formula, using your height, weight, age and sex. After two weeks of logging food, with weigh-ins spread across them, it will learn from your actual results.'}
+            </Typography>
+          </div>
+        </Stack>
+      </CardContent>
+    </Card>
+  )
+}
