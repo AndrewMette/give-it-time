@@ -35,7 +35,7 @@ export interface Settings {
 }
 
 /** A time range on the Trends chart. Stored in settings, so never rename one. */
-export type TrendRange = '1m' | '3m' | '6m' | '1y' | 'all'
+export type TrendRange = '1m' | '3m' | '6m' | '1y'
 
 /** A line on the Trends chart. Stored in settings, so never rename one. */
 export type TrendLine = 'weight' | 'netCalories'

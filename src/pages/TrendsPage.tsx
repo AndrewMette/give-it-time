@@ -12,11 +12,13 @@ import { Link } from 'react-router'
 import { addDays, formatIsoDate, todayIso, toIsoDate } from '../dates'
 import { listDailyNetCalories, type DailyNetCalories } from '../db/dailyCalories'
 import type { IsoDate, TrendLine, TrendRange, WeightEntry } from '../db/db'
+import { defaultSettings } from '../db/settings'
 import { listWeightEntries } from '../db/weightEntries'
 import { formatCalories } from '../foods/nutrition'
 import { useSettings } from '../settings/SettingsContext'
 import { accentColors, primaryColors } from '../theme'
 import { rollingAverage } from '../trends/rollingAverage'
+import { tickDates, type TickStep } from '../trends/ticks'
 import { formatWeight, fromKg } from '../units'
 
 
@@ -25,12 +27,12 @@ const AVERAGE_DAYS = 7
 /** The calorie axis spans at least this much, so ordinary week-to-week wobble doesn't fill the chart. */
 const MIN_CALORIE_SPAN = 1000
 
-const ranges: { value: TrendRange; label: string; days?: number }[] = [
-  { value: '1m', label: '1M', days: 30 },
-  { value: '3m', label: '3M', days: 91 },
-  { value: '6m', label: '6M', days: 182 },
-  { value: '1y', label: '1Y', days: 365 },
-  { value: 'all', label: 'All' },
+// The library's automatic ticks leave long unlabeled stretches on a phone, so each range sets its own spacing.
+const ranges: { value: TrendRange; label: string; days: number; tick: TickStep }[] = [
+  { value: '1m', label: '1M', days: 30, tick: { days: 7 } },
+  { value: '3m', label: '3M', days: 91, tick: { days: 14 } },
+  { value: '6m', label: '6M', days: 182, tick: { months: 1 } },
+  { value: '1y', label: '1Y', days: 365, tick: { months: 2 } },
 ]
 
 /** A Date at local midnight; `new Date('YYYY-MM-DD')` would be UTC midnight, a day early west of UTC. */
@@ -74,7 +76,9 @@ async function loadTrends(): Promise<TrendData> {
 export default function TrendsPage() {
   const { settings, updateSettings } = useSettings()
   // The range is a setting so it's kept when leaving the page and coming back.
-  const { weightUnit, hiddenTrendLines, trendRange: range } = settings
+  const { weightUnit, hiddenTrendLines } = settings
+  // An "All" range was once offered; a saved one falls back to the default.
+  const range = ranges.find((option) => option.value === settings.trendRange) ?? ranges.find((option) => option.value === defaultSettings.trendRange)!
   const shows = (line: TrendLine) => !hiddenTrendLines.includes(line)
   const showWeight = shows('weight')
   const showCalories = shows('netCalories')
@@ -93,9 +97,8 @@ export default function TrendsPage() {
     }
   }, [])
 
-  const days = ranges.find((option) => option.value === range)?.days
-  const from = days === undefined ? undefined : addDays(todayIso(), -days)
-  const inRange = (date: IsoDate) => from === undefined || date >= from
+  const from = addDays(todayIso(), -range.days)
+  const inRange = (date: IsoDate) => date >= from
   const visible = (data?.weights ?? []).filter((entry) => inRange(entry.date))
   const visibleCalories = (data?.calories ?? []).filter((day) => inRange(day.date))
   const visibleAverages = (data?.averages ?? []).filter((day) => inRange(day.date))
@@ -205,7 +208,7 @@ export default function TrendsPage() {
               exclusive
               fullWidth
               size="small"
-              value={range}
+              value={range.value}
               onChange={(_, value: TrendRange | null) => value && updateSettings({ trendRange: value })}
             >
               {ranges.map((option) => (
@@ -277,11 +280,14 @@ export default function TrendsPage() {
                   height={468}
                   hideLegend
                   grid={{ horizontal: true }}
-                  margin={{ left: showWeight ? 0 : 20, right: showCalories ? 0 : 8 }}
+                  // Without a y-axis on a side, leave room for half a date label: the edge ticks are centered
+                  // on the plot's ends, and the library shortens labels that don't fit (e.g. "1…").
+                  margin={{ left: showWeight ? 0 : 20, right: showCalories ? 0 : 20 }}
                   xAxis={[
                     {
                       data: dates.map(toLocalDate),
                       scaleType: 'time',
+                      tickInterval: tickDates(dates[0], dates[dates.length - 1], range.tick).map(toLocalDate),
                       // Short dates on the axis; the full date in the tooltip.
                       valueFormatter: (date: Date, context) =>
                         context.location === 'tick' ? tickFormat.format(date) : formatIsoDate(toIsoDate(date)),

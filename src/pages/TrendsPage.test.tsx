@@ -124,11 +124,21 @@ describe('TrendsPage', () => {
     renderAppAt('/trends')
 
     // In pounds by default: 8 kg ≈ 17.6 lb lost since the first weigh-in.
-    await user.click(await screen.findByRole('button', { name: 'All' }))
+    await user.click(await screen.findByRole('button', { name: '1Y' }))
     expect(screen.getByLabelText('Weight change')).toHaveTextContent('−17.6 lb')
 
     await user.click(screen.getByRole('button', { name: '1M' }))
     expect(screen.getByLabelText('Weight change')).toHaveTextContent('−6.6 lb')
+  })
+
+  it('falls back to 3 months if the removed "All" range was saved', async () => {
+    await saveSettings({ ...defaultSettings, trendRange: 'all' as never })
+    await saveWeightEntry({ date: daysAgo(20), weightKg: 85 })
+    await saveWeightEntry({ date: todayIso(), weightKg: 82 })
+    renderAppAt('/trends')
+
+    expect(await screen.findByRole('button', { name: '3M' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: 'All' })).not.toBeInTheDocument()
   })
 
   it('keeps the chosen range after leaving the page', async () => {
