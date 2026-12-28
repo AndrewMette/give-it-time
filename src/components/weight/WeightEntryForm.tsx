@@ -1,3 +1,4 @@
+import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
 import InputAdornment from '@mui/material/InputAdornment'
 import Stack from '@mui/material/Stack'
@@ -5,6 +6,7 @@ import TextField from '@mui/material/TextField'
 import { useState, type FormEvent } from 'react'
 import type { IsoDate, WeightEntry } from '../../db/db'
 import DateStepper from '../DateStepper'
+import { useSave } from '../useSave'
 import { todayIso } from '../../dates'
 import { formatWeight, toKg, type WeightUnit } from '../../units'
 
@@ -18,7 +20,7 @@ interface WeightEntryFormProps {
 export default function WeightEntryForm({ weightUnit, existingEntries, onSave }: WeightEntryFormProps) {
   const [date, setDate] = useState<IsoDate>(todayIso)
   const [weight, setWeight] = useState('')
-  const [saving, setSaving] = useState(false)
+  const { saving, error: saveError, save } = useSave()
 
   const existing = existingEntries.find((entry) => entry.date === date)
   const weightValue = Number(weight)
@@ -27,13 +29,7 @@ export default function WeightEntryForm({ weightUnit, existingEntries, onSave }:
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!isValid) return
-    setSaving(true)
-    try {
-      await onSave({ date, weightKg: toKg(weightValue, weightUnit) })
-      setWeight('')
-    } finally {
-      setSaving(false)
-    }
+    if (await save(() => onSave({ date, weightKg: toKg(weightValue, weightUnit) }))) setWeight('')
   }
 
   return (
@@ -54,6 +50,7 @@ export default function WeightEntryForm({ weightUnit, existingEntries, onSave }:
           input: { endAdornment: <InputAdornment position="end">{weightUnit}</InputAdornment> },
         }}
       />
+      {saveError && <Alert severity="error">{saveError}</Alert>}
       <Button type="submit" variant="contained" size="large" disabled={!isValid || saving}>
         Save weight
       </Button>

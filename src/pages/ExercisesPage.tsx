@@ -37,6 +37,7 @@ import {
 } from '../exercises/activities'
 import { formatCalories } from '../foods/nutrition'
 import { useLogDate } from '../logDate'
+import { useSave } from '../components/useSave'
 import { useSettings } from '../settings/SettingsContext'
 import {
   elevationUnit,
@@ -113,7 +114,7 @@ export default function ExercisesPage() {
   // "Other"
   const [label, setLabel] = useState('')
   const [calories, setCalories] = useState('')
-  const [saving, setSaving] = useState(false)
+  const { saving, error: saveError, save } = useSave()
   // Kept separate from `undoOpen` so the bar's message stays put while it animates closed.
   const [lastDeleted, setLastDeleted] = useState<ExerciseLogEntry | null>(null)
   const [undoOpen, setUndoOpen] = useState(false)
@@ -199,18 +200,13 @@ export default function ExercisesPage() {
     } else {
       entry = { ...base, label: label.trim(), caloriesBurned: Number(calories) }
     }
-    setSaving(true)
-    try {
-      await saveExerciseLogEntry(entry)
-      setMinutes('')
-      setDistance('')
-      setElevation('')
-      setLabel('')
-      setCalories('')
-      setDay(await loadDay(date))
-    } finally {
-      setSaving(false)
-    }
+    if (!(await save(() => saveExerciseLogEntry(entry)))) return
+    setMinutes('')
+    setDistance('')
+    setElevation('')
+    setLabel('')
+    setCalories('')
+    setDay(await loadDay(date))
   }
 
   async function handleDelete(entry: ExerciseLogEntry) {
@@ -379,6 +375,7 @@ export default function ExercisesPage() {
               )}
             </Typography>
           )}
+          {saveError && <Alert severity="error">{saveError}</Alert>}
           <Button type="submit" variant="contained" size="large" disabled={!isValid || saving}>
             Add exercise
           </Button>

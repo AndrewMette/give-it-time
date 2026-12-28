@@ -1,3 +1,4 @@
+import Alert from '@mui/material/Alert'
 import Autocomplete from '@mui/material/Autocomplete'
 import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
@@ -9,6 +10,7 @@ import type { BasicFood, Macro } from '../../db/db'
 import { trackedMacros } from '../../foods/macros'
 import { useSettings } from '../../settings/SettingsContext'
 import MacroFields from './MacroFields'
+import { useSave } from '../useSave'
 import { initialMacroValues, macroValuesValid } from './macroValues'
 
 const UNIT_SUGGESTIONS = ['g', 'oz', 'cup', 'tbsp', 'tsp', 'ml', 'fl oz', 'slice', 'piece', 'scoop']
@@ -25,7 +27,7 @@ export default function BasicFoodForm({ food, onSave }: BasicFoodFormProps) {
   const [servingUnit, setServingUnit] = useState(food?.servingUnit ?? '')
   const [calories, setCalories] = useState(food ? String(food.calories) : '')
   const [macroValues, setMacroValues] = useState(() => initialMacroValues(food))
-  const [saving, setSaving] = useState(false)
+  const { saving, error: saveError, save } = useSave()
   const macros = trackedMacros(useSettings().settings)
 
   const amountValue = Number(servingAmount)
@@ -46,9 +48,8 @@ export default function BasicFoodForm({ food, onSave }: BasicFoodFormProps) {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!isValid) return
-    setSaving(true)
-    try {
-      await onSave({
+    await save(() =>
+      onSave({
         id: food?.id ?? crypto.randomUUID(),
         kind: 'basic',
         name: name.trim(),
@@ -59,10 +60,8 @@ export default function BasicFoodForm({ food, onSave }: BasicFoodFormProps) {
         carbsG: macroValueToSave('carbsG'),
         fatG: macroValueToSave('fatG'),
         fiberG: macroValueToSave('fiberG'),
-      })
-    } finally {
-      setSaving(false)
-    }
+      }),
+    )
   }
 
   return (
@@ -105,6 +104,7 @@ export default function BasicFoodForm({ food, onSave }: BasicFoodFormProps) {
         values={macroValues}
         onChange={(key, value) => setMacroValues((current) => ({ ...current, [key]: value }))}
       />
+      {saveError && <Alert severity="error">{saveError}</Alert>}
       <Stack direction="row" spacing={2}>
         <Button component={Link} to="/foods" variant="outlined" size="large" sx={{ flex: 1 }}>
           Cancel

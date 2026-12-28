@@ -1,3 +1,4 @@
+import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
 import Divider from '@mui/material/Divider'
 import Stack from '@mui/material/Stack'
@@ -12,6 +13,7 @@ import ProfileFields from './profile/ProfileFields'
 import { convertHeight, initialProfileValues, profileFromValues } from './profile/profileValues'
 import SetupImport from './data/SetupImport'
 import SetupLayout from './SetupLayout'
+import { useSave } from './useSave'
 
 const heightUnitLabels: Record<DistanceUnit, string> = { mi: 'Feet and inches', km: 'Centimeters' }
 
@@ -20,7 +22,7 @@ export default function ProfileScreen({ onSaved, onImported }: { onSaved: () => 
   const { settings, updateSettings } = useSettings()
   const unit = settings.distanceUnit
   const [values, setValues] = useState(() => initialProfileValues())
-  const [saving, setSaving] = useState(false)
+  const { saving, error: saveError, save } = useSave()
   const profile = profileFromValues(values, unit)
 
   function changeUnit(next: DistanceUnit) {
@@ -32,13 +34,7 @@ export default function ProfileScreen({ onSaved, onImported }: { onSaved: () => 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!profile) return
-    setSaving(true)
-    try {
-      await saveProfile(profile)
-      onSaved()
-    } finally {
-      setSaving(false)
-    }
+    if (await save(() => saveProfile(profile))) onSaved()
   }
 
   return (
@@ -68,6 +64,7 @@ export default function ProfileScreen({ onSaved, onImported }: { onSaved: () => 
           ))}
         </ToggleButtonGroup>
         <ProfileFields values={values} unit={unit} onChange={(changes) => setValues((current) => ({ ...current, ...changes }))} />
+        {saveError && <Alert severity="error">{saveError}</Alert>}
         <Button type="submit" variant="contained" size="large" disabled={!profile || saving}>
           Continue
         </Button>

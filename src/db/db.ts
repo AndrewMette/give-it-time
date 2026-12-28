@@ -184,14 +184,48 @@ export interface GiveItTimeDB extends DBSchema {
 }
 
 let dbPromise: Promise<IDBPDatabase<GiveItTimeDB>> | undefined
+const blockedListeners = new Set<() => void>()
+
+/**
+ * Calls `listener` when opening the database is waiting on another tab or window that still has an older
+ * version open. Returns a function that stops listening.
+ */
+export function onDbBlocked(listener: () => void): () => void {
+  blockedListeners.add(listener)
+  return () => blockedListeners.delete(listener)
+}
+
+/** A message for the user about a database error, e.g. from a failed save. */
+export function dbErrorMessage(error: unknown): string {
+  const name = error instanceof Error ? error.name : undefined
+  if (name === 'VersionError') return 'Give It Time was updated in another tab or window. Reload the app to keep going.'
+  if (name === 'QuotaExceededError') return 'This device is out of storage space.'
+  return 'Something went wrong with the data stored on this device.'
+}
 
 /**
  * Opens (and upgrades, if needed) the app's IndexedDB database.
  * To change the schema, bump DB_VERSION and add a new `if (oldVersion < N)` block —
  * never edit an existing block, since users' devices have already run it.
+ *
+ * A failed open isn't kept, so the next call tries again. When a newer version of the app opens the database
+ * in another tab, this connection closes so the upgrade isn't stuck waiting; later calls here then fail with
+ * a VersionError (see `dbErrorMessage`) until the app is reloaded.
  */
 export function getDb(): Promise<IDBPDatabase<GiveItTimeDB>> {
-  dbPromise ??= openDB<GiveItTimeDB>(DB_NAME, DB_VERSION, {
+  if (dbPromise) return dbPromise
+  const forget = () => {
+    if (dbPromise === opening) dbPromise = undefined
+  }
+  const opening: Promise<IDBPDatabase<GiveItTimeDB>> = openDB<GiveItTimeDB>(DB_NAME, DB_VERSION, {
+    blocked() {
+      blockedListeners.forEach((listener) => listener())
+    },
+    blocking() {
+      forget()
+      void opening.then((db) => db.close())
+    },
+    terminated: forget,
     async upgrade(db, oldVersion, _newVersion, transaction) {
       if (oldVersion < 1) {
         const weights = db.createObjectStore('weightEntries', { keyPath: 'id' })
@@ -238,7 +272,9 @@ export function getDb(): Promise<IDBPDatabase<GiveItTimeDB>> {
       }
     },
   })
-  return dbPromise
+  dbPromise = opening
+  opening.catch(forget)
+  return opening
 }
 
 /** Permanently erases every record in every store (weights, foods, settings, …) in one transaction. */

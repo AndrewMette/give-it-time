@@ -1,3 +1,4 @@
+import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
 import Divider from '@mui/material/Divider'
 import InputAdornment from '@mui/material/InputAdornment'
@@ -12,6 +13,7 @@ import { saveWeightEntry } from '../db/weightEntries'
 import { useSettings } from '../settings/SettingsContext'
 import SetupImport from './data/SetupImport'
 import SetupLayout from './SetupLayout'
+import { useSave } from './useSave'
 import { toKg, weightUnitLabels, type WeightUnit } from '../units'
 
 interface FirstWeightScreenProps {
@@ -24,7 +26,7 @@ interface FirstWeightScreenProps {
 export default function FirstWeightScreen({ onSaved, onImported }: FirstWeightScreenProps) {
   const { settings, updateSettings } = useSettings()
   const [weight, setWeight] = useState('')
-  const [saving, setSaving] = useState(false)
+  const { saving, error: saveError, save } = useSave()
 
   const weightValue = Number(weight)
   const isValid = weight.trim() !== '' && Number.isFinite(weightValue) && weightValue > 0
@@ -32,13 +34,7 @@ export default function FirstWeightScreen({ onSaved, onImported }: FirstWeightSc
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!isValid) return
-    setSaving(true)
-    try {
-      await saveWeightEntry({ date: todayIso(), weightKg: toKg(weightValue, settings.weightUnit) })
-      onSaved()
-    } finally {
-      setSaving(false)
-    }
+    if (await save(() => saveWeightEntry({ date: todayIso(), weightKg: toKg(weightValue, settings.weightUnit) }))) onSaved()
   }
 
   return (
@@ -80,6 +76,7 @@ export default function FirstWeightScreen({ onSaved, onImported }: FirstWeightSc
             input: { endAdornment: <InputAdornment position="end">{settings.weightUnit}</InputAdornment> },
           }}
         />
+        {saveError && <Alert severity="error">{saveError}</Alert>}
         <Button type="submit" variant="contained" size="large" disabled={!isValid || saving}>
           Continue
         </Button>

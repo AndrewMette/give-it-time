@@ -3,6 +3,7 @@ import { loadProfile } from '../db/profile'
 import { hasWeightEntries } from '../db/weightEntries'
 import FirstWeightScreen from './FirstWeightScreen'
 import ProfileScreen from './ProfileScreen'
+import StartupProblem from './StartupProblem'
 
 interface Needs {
   weight: boolean
@@ -21,20 +22,38 @@ async function check(): Promise<Needs> {
  */
 export default function SetupGate({ children }: { children: ReactNode }) {
   const [needs, setNeeds] = useState<Needs | null>(null)
+  const [error, setError] = useState<{ error: unknown } | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let cancelled = false
-    check().then((checked) => {
-      if (!cancelled) setNeeds(checked)
-    })
+    check().then(
+      (checked) => {
+        if (!cancelled) setNeeds(checked)
+      },
+      (caught: unknown) => {
+        if (!cancelled) setError({ error: caught })
+      },
+    )
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [attempt])
 
   // An imported backup may have everything, or still be missing a step.
-  const recheck = async () => setNeeds(await check())
+  const recheck = () => check().then(setNeeds, (caught: unknown) => setError({ error: caught }))
 
+  if (error) {
+    return (
+      <StartupProblem
+        error={error.error}
+        onRetry={() => {
+          setError(null)
+          setAttempt((count) => count + 1)
+        }}
+      />
+    )
+  }
   if (needs === null) return null
   if (needs.weight) return <FirstWeightScreen onSaved={() => setNeeds({ ...needs, weight: false })} onImported={recheck} />
   if (needs.profile) return <ProfileScreen onSaved={() => setNeeds({ ...needs, profile: false })} onImported={recheck} />

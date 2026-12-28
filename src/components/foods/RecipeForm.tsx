@@ -26,6 +26,7 @@ import {
 } from '../../foods/nutrition'
 import { trackedMacros } from '../../foods/macros'
 import { useSettings } from '../../settings/SettingsContext'
+import { useSave } from '../useSave'
 import type { Nutrients } from '../../db/db'
 
 interface IngredientRow {
@@ -60,7 +61,7 @@ export default function RecipeForm({ recipe, foods, onSave }: RecipeFormProps) {
   const [rows, setRows] = useState<IngredientRow[]>(() =>
     recipe && recipe.ingredients.length > 0 ? recipe.ingredients.map(toRow) : [toRow()],
   )
-  const [saving, setSaving] = useState(false)
+  const { saving, error: saveError, save } = useSave()
 
   const macros = trackedMacros(useSettings().settings)
   const foodsById = useMemo(() => indexFoods(foods), [foods])
@@ -88,18 +89,15 @@ export default function RecipeForm({ recipe, foods, onSave }: RecipeFormProps) {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!isValid) return
-    setSaving(true)
-    try {
-      await onSave({
+    await save(() =>
+      onSave({
         id,
         kind: 'recipe',
         name: name.trim(),
         servings: servingsValue,
         ingredients: ingredients as Ingredient[],
-      })
-    } finally {
-      setSaving(false)
-    }
+      }),
+    )
   }
 
   if (candidates.length === 0) {
@@ -189,6 +187,7 @@ export default function RecipeForm({ recipe, foods, onSave }: RecipeFormProps) {
         )}
       </Stack>
 
+      {saveError && <Alert severity="error">{saveError}</Alert>}
       <Stack direction="row" spacing={2}>
         <Button component={Link} to="/foods" variant="outlined" size="large" sx={{ flex: 1 }}>
           Cancel

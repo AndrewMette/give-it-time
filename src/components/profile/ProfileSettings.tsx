@@ -1,3 +1,4 @@
+import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
@@ -6,6 +7,7 @@ import type { Profile } from '../../db/db'
 import { loadProfile, saveProfile } from '../../db/profile'
 import { useSettings } from '../../settings/SettingsContext'
 import AppSnackbar from '../AppSnackbar'
+import { useSave } from '../useSave'
 import ProfileFields from './ProfileFields'
 import { initialProfileValues, profileFromValues, type ProfileValues } from './profileValues'
 
@@ -39,6 +41,7 @@ function ProfileForm({ saved, onSaved }: { saved: Profile | undefined; onSaved: 
   }
 
   const profile = profileFromValues(values, unit)
+  const { saving, error: saveError, save } = useSave()
   // Compares the fields shown, as entered, so a height rounded for display doesn't count as a change.
   const shown = (v: ProfileValues) => [...(unit === 'mi' ? [v.feet, v.inches] : [v.cm]), v.birthDate, v.sex].join('|')
   const changed = shown(values) !== shown(initialProfileValues(saved))
@@ -46,7 +49,7 @@ function ProfileForm({ saved, onSaved }: { saved: Profile | undefined; onSaved: 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!profile) return
-    await saveProfile(profile)
+    if (!(await save(() => saveProfile(profile)))) return
     onSaved(profile)
     setValues(initialProfileValues(profile))
     setNoticeOpen(true)
@@ -58,7 +61,8 @@ function ProfileForm({ saved, onSaved }: { saved: Profile | undefined; onSaved: 
         About you
       </Typography>
       <ProfileFields values={values} unit={unit} onChange={(changes) => setValues((current) => ({ ...current, ...changes }))} />
-      <Button type="submit" variant="outlined" disabled={!profile || !changed} sx={{ alignSelf: 'flex-start' }}>
+      {saveError && <Alert severity="error">{saveError}</Alert>}
+      <Button type="submit" variant="outlined" disabled={!profile || !changed || saving} sx={{ alignSelf: 'flex-start' }}>
         Save
       </Button>
       <AppSnackbar open={noticeOpen} message="Saved" onClose={() => setNoticeOpen(false)} />

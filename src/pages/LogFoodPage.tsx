@@ -1,3 +1,4 @@
+import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
 import Autocomplete from '@mui/material/Autocomplete'
 import InputAdornment from '@mui/material/InputAdornment'
@@ -12,6 +13,7 @@ import { formatIsoDate } from '../dates'
 import type { Food, FoodLogEntry, Macro, Nutrients } from '../db/db'
 import { saveFoodLogEntry } from '../db/foodLog'
 import { datedPath, useLogDate } from '../logDate'
+import { useSave } from '../components/useSave'
 import { trackedMacros } from '../foods/macros'
 import {
   describeServing,
@@ -40,7 +42,7 @@ function LogFoodForm({ foods }: { foods: Food[] }) {
   const { date, isToday } = useLogDate()
   const macros = trackedMacros(useSettings().settings)
   const foodsById = useMemo(() => indexFoods(foods), [foods])
-  const [saving, setSaving] = useState(false)
+  const { saving, error: saveError, save } = useSave()
 
   // What's typed in the Food box: a saved food's name once one is picked, otherwise the name of a new item.
   const [name, setName] = useState('')
@@ -94,13 +96,7 @@ function LogFoodForm({ foods }: { foods: Food[] }) {
       food && savedNutrients
         ? { ...base, ...savedNutrients, name: food.name, foodId: food.id, amount: amountValue, unit: unitLabel(food) }
         : { ...base, ...otherNutrients(), name: name.trim() }
-    setSaving(true)
-    try {
-      await saveFoodLogEntry(entry)
-      navigate(datedPath('/', date))
-    } finally {
-      setSaving(false)
-    }
+    if (await save(() => saveFoodLogEntry(entry))) navigate(datedPath('/', date))
   }
 
   return (
@@ -184,6 +180,7 @@ function LogFoodForm({ foods }: { foods: Food[] }) {
         )
       )}
 
+      {saveError && <Alert severity="error">{saveError}</Alert>}
       <Stack direction="row" spacing={2}>
         <Button component={Link} to={datedPath('/', date)} variant="outlined" size="large" sx={{ flex: 1 }}>
           Cancel
