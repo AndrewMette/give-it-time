@@ -1,6 +1,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { openDB } from 'idb'
 import { addDays, formatIsoDate, todayIso } from '../dates'
+import { DB_NAME, DB_VERSION } from '../db/db'
 import { defaultSettings, saveSettings } from '../db/settings'
 import { listWeightEntries, saveWeightEntry } from '../db/weightEntries'
 import { renderAppAt } from '../test/renderWithRouter'
@@ -92,6 +94,22 @@ describe('WeightPage', () => {
     await user.click(screen.getByRole('button', { name: 'Back to today' }))
     expect(screen.getByLabelText(/Date/)).toHaveValue(todayIso())
     expect(screen.getByText('Today')).toBeInTheDocument()
+  })
+
+  it('says when a weight can’t be saved, keeping what was entered', async () => {
+    const user = userEvent.setup()
+    renderAppAt('/weight')
+    await user.type(await screen.findByRole('spinbutton', { name: /Weight/ }), '185')
+    // A newer version of the app opening in another tab takes the database from this one.
+    ;(await openDB(DB_NAME, DB_VERSION + 1)).close()
+
+    await user.click(screen.getByRole('button', { name: 'Save weight' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Couldn’t save. Give It Time was updated in another tab or window. Reload the app to keep going. What you entered is still here, so you can try again.',
+    )
+    expect(screen.getByRole('spinbutton', { name: /Weight/ })).toHaveValue(185)
+    expect(screen.getByRole('button', { name: 'Save weight' })).toBeEnabled()
   })
 
   it('lists history most recent first in the chosen unit', async () => {

@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { openDB } from 'idb'
 import { addDays, formatIsoDate, todayIso } from '../dates'
-import type { BasicFood, RecipeFood } from '../db/db'
+import { DB_NAME, DB_VERSION, type BasicFood, type RecipeFood } from '../db/db'
 import { saveExerciseLogEntry } from '../db/exerciseLog'
 import { listFoodLogEntries, saveFoodLogEntry } from '../db/foodLog'
 import { saveFood } from '../db/foods'
@@ -146,6 +147,21 @@ describe('CaloriesPage', () => {
     const [saved] = await listFoodLogEntries(todayIso())
     expect(saved).toMatchObject({ name: 'Latte', calories: 190, proteinG: 12, carbsG: 0, fatG: 0, fiberG: 0 })
     expect(saved.foodId).toBeUndefined()
+  })
+
+  it('stays on Log food with everything entered when saving fails', async () => {
+    const user = userEvent.setup()
+    const { router } = renderAppAt('/log-food')
+    await user.type(await screen.findByRole('combobox', { name: 'Food' }), 'Latte')
+    await user.type(screen.getByRole('spinbutton', { name: /Calories/ }), '190')
+    ;(await openDB(DB_NAME, DB_VERSION + 1)).close()
+
+    await user.click(screen.getByRole('button', { name: 'Log' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Couldn’t save\./)
+    expect(router.state.location.pathname).toBe('/log-food')
+    expect(screen.getByRole('combobox', { name: 'Food' })).toHaveValue('Latte')
+    expect(screen.getByRole('spinbutton', { name: /Calories/ })).toHaveValue(190)
   })
 
   it('asks for calories when the typed name is not a saved food', async () => {
