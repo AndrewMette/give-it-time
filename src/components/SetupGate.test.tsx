@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { addDays, todayIso } from '../dates'
+import { exportBackup } from '../db/backup'
 import type { Profile } from '../db/db'
 import { loadProfile, saveProfile } from '../db/profile'
 import { defaultSettings, loadSettings, saveSettings } from '../db/settings'
@@ -140,5 +141,63 @@ describe('profile', () => {
 
     expect(await screen.findByRole('heading', { name: 'Foods' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'About you' })).not.toBeInTheDocument()
+  })
+})
+
+describe('importing a backup instead', () => {
+  async function backupFile({ withProfile }: { withProfile: boolean }) {
+    await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
+    await saveWeightEntry({ date: '2026-12-01', weightKg: 75 })
+    if (withProfile) await saveProfile(profile)
+    const text = JSON.stringify(await exportBackup())
+    await resetDb()
+    return new File([text], 'backup.json', { type: 'application/json' })
+  }
+
+  it('opens the app when the backup has everything', async () => {
+    const user = userEvent.setup()
+    const file = await backupFile({ withProfile: true })
+    renderAppAt('/weight', { requireSetup: true })
+
+    await screen.findByRole('heading', { name: 'Welcome to Give It Time' })
+    await user.upload(screen.getByLabelText('Import a backup'), file)
+
+    expect(await screen.findByRole('heading', { name: 'Weight' })).toBeInTheDocument()
+    expect(await loadProfile()).toEqual(profile)
+    expect((await loadSettings()).weightUnit).toBe('kg')
+  })
+
+  it('still asks for what the backup is missing', async () => {
+    const user = userEvent.setup()
+    const file = await backupFile({ withProfile: false })
+    renderAppAt('/weight', { requireSetup: true })
+
+    await user.upload(await screen.findByLabelText('Import a backup'), file)
+
+    expect(await screen.findByRole('heading', { name: 'About you' })).toBeInTheDocument()
+    expect((await listWeightEntries()).map((entry) => entry.weightKg)).toEqual([75])
+  })
+
+  it('can import from the profile step, replacing the weight just entered', async () => {
+    const user = userEvent.setup()
+    const file = await backupFile({ withProfile: true })
+    renderAppAt('/weight', { requireSetup: true })
+    await user.type(await screen.findByRole('spinbutton', { name: /Current weight/ }), '200')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    await user.upload(await screen.findByLabelText('Import a backup'), file)
+
+    expect(await screen.findByRole('heading', { name: 'Weight' })).toBeInTheDocument()
+    expect((await listWeightEntries()).map((entry) => entry.weightKg)).toEqual([75])
+  })
+
+  it('says why a file can’t be imported', async () => {
+    const user = userEvent.setup()
+    renderAppAt('/weight', { requireSetup: true })
+
+    await user.upload(await screen.findByLabelText('Import a backup'), new File(['{}'], 'other.json', { type: 'application/json' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This file isn’t a Give It Time backup.')
+    expect(screen.getByRole('heading', { name: 'Welcome to Give It Time' })).toBeInTheDocument()
   })
 })

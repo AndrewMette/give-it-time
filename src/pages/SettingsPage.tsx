@@ -1,4 +1,3 @@
-import Button from '@mui/material/Button'
 import Checkbox from '@mui/material/Checkbox'
 import Divider from '@mui/material/Divider'
 import FormControl from '@mui/material/FormControl'
@@ -11,8 +10,7 @@ import RadioGroup from '@mui/material/RadioGroup'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
-import AppSnackbar from '../components/AppSnackbar'
-import DeleteAllDataDialog from '../components/DeleteAllDataDialog'
+import DataSettings from '../components/data/DataSettings'
 import ProfileSettings from '../components/profile/ProfileSettings'
 import type { Macro } from '../db/db'
 import { macroDefinitions } from '../foods/macros'
@@ -20,22 +18,13 @@ import { useSettings } from '../settings/SettingsContext'
 import { distanceUnitLabels, weightUnitLabels, type DistanceUnit, type WeightUnit } from '../units'
 
 export default function SettingsPage() {
-  const { settings, updateSettings, deleteAllData } = useSettings()
-  const [confirmOpen, setConfirmOpen] = useState(false)
-  const [deletedNoticeOpen, setDeletedNoticeOpen] = useState(false)
-  // Bumped after deleting all data so the profile form reloads (empty).
+  const { settings, updateSettings } = useSettings()
+  // Bumped after importing or deleting all data so the profile form reloads.
   const [profileKey, setProfileKey] = useState(0)
 
   function setMacroTracked(key: Macro, tracked: boolean) {
     const others = settings.untrackedMacros.filter((macro) => macro !== key)
     updateSettings({ untrackedMacros: tracked ? others : [...others, key] })
-  }
-
-  async function handleDeleteAll() {
-    await deleteAllData()
-    setConfirmOpen(false)
-    setDeletedNoticeOpen(true)
-    setProfileKey((key) => key + 1)
   }
 
   return (
@@ -108,20 +97,7 @@ export default function SettingsPage() {
       <ProfileSettings key={profileKey} />
 
       <Divider />
-      <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
-        <Typography variant="h6" component="h2">
-          Data
-        </Typography>
-        <Typography color="text.secondary">
-          Your data is stored only on this device. Deleting it removes all weights, foods, recipes, your profile, and settings.
-        </Typography>
-        <Button color="error" variant="outlined" onClick={() => setConfirmOpen(true)}>
-          Delete all data
-        </Button>
-      </Stack>
-
-      <DeleteAllDataDialog open={confirmOpen} onCancel={() => setConfirmOpen(false)} onConfirm={handleDeleteAll} />
-      <AppSnackbar open={deletedNoticeOpen} message="All data deleted" onClose={() => setDeletedNoticeOpen(false)} />
+      <DataSettings onDataReplaced={() => setProfileKey((key) => key + 1)} />
     </Stack>
   )
 }

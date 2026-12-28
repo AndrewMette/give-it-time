@@ -1,9 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { exportBackup } from '../db/backup'
 import { listFoods, saveFood } from '../db/foods'
 import { loadProfile, saveProfile } from '../db/profile'
 import { defaultSettings, loadSettings, saveSettings } from '../db/settings'
 import { listWeightEntries, saveWeightEntry } from '../db/weightEntries'
+import { formatIsoDate, todayIso } from '../dates'
 import { renderAppAt } from '../test/renderWithRouter'
 import { resetDb } from '../test/resetDb'
 
@@ -167,6 +169,87 @@ describe('SettingsPage', () => {
       await user.click(await screen.findByRole('button', { name: 'Delete all data' }))
 
       expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    })
+  })
+
+  describe('export and import', () => {
+    async function backupFile(name = 'backup.json') {
+      await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
+      await saveWeightEntry({ date: '2026-12-01', weightKg: 75 })
+      await saveWeightEntry({ date: '2026-12-15', weightKg: 74 })
+      await saveProfile({ heightCm: 165, birthDate: '1985-01-02', sex: 'female' })
+      const text = JSON.stringify(await exportBackup(new Date(2026, 11, 20, 9)))
+      await resetDb()
+      return new File([text], name, { type: 'application/json' })
+    }
+
+    it('downloads a backup of everything', async () => {
+      const user = userEvent.setup()
+      await saveWeightEntry({ date: '2026-12-20', weightKg: 82 })
+      const blobs: Blob[] = []
+      URL.createObjectURL = jest.fn((blob: Blob) => {
+        blobs.push(blob)
+        return 'blob:backup'
+      })
+      URL.revokeObjectURL = jest.fn()
+      const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+        expect(this.download).toBe(`give-it-time-backup-${todayIso()}.json`)
+      })
+      renderAppAt('/settings')
+
+      await user.click(await screen.findByRole('button', { name: 'Export data' }))
+
+      expect(await screen.findByText('Backup downloaded')).toBeInTheDocument()
+      expect(click).toHaveBeenCalledTimes(1)
+      const backup = JSON.parse(await blobs[0].text())
+      expect(backup.stores.weightEntries.map((record: { value: { weightKg: number } }) => record.value.weightKg)).toEqual([82])
+      click.mockRestore()
+    })
+
+    it('replaces everything with an imported backup once confirmed', async () => {
+      const user = userEvent.setup()
+      const file = await backupFile()
+      await saveWeightEntry({ date: '2026-12-27', weightKg: 90 })
+      await saveProfile({ heightCm: 190, birthDate: '1970-03-03', sex: 'male' })
+      renderAppAt('/settings')
+      expect(await screen.findByRole('radio', { name: 'Pounds (lb)' })).toBeChecked()
+
+      await user.upload(screen.getByLabelText('Import data'), file)
+      const dialog = await screen.findByRole('dialog', { name: 'Replace all data?' })
+      expect(dialog).toHaveTextContent(`The backup from ${formatIsoDate('2026-12-20')} has 2 weights, 0 foods and recipes, 0 foods logged, 0 exercises and your profile.`)
+      await user.click(within(dialog).getByRole('button', { name: 'Replace data' }))
+
+      expect(await screen.findByText('Data imported')).toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      // Settings and the profile form show the backup's, without leaving the page.
+      expect(screen.getByRole('radio', { name: 'Kilograms (kg)' })).toBeChecked()
+      expect(await screen.findByRole('button', { name: 'Female' })).toHaveAttribute('aria-pressed', 'true')
+      expect((await listWeightEntries()).map((entry) => entry.date)).toEqual(['2026-12-01', '2026-12-15'])
+    })
+
+    it('keeps everything when the import is cancelled', async () => {
+      const user = userEvent.setup()
+      const file = await backupFile()
+      await saveWeightEntry({ date: '2026-12-27', weightKg: 90 })
+      renderAppAt('/settings')
+
+      await user.upload(await screen.findByLabelText('Import data'), file)
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect((await listWeightEntries()).map((entry) => entry.date)).toEqual(['2026-12-27'])
+    })
+
+    it('says why a file can’t be imported, and changes nothing', async () => {
+      const user = userEvent.setup()
+      await saveWeightEntry({ date: '2026-12-27', weightKg: 90 })
+      renderAppAt('/settings')
+
+      await user.upload(await screen.findByLabelText('Import data'), new File(['not a backup'], 'notes.json', { type: 'application/json' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('This file isn’t a Give It Time backup.')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(await listWeightEntries()).toHaveLength(1)
     })
   })
 })

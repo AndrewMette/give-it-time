@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { importBackup, type Backup } from '../db/backup'
 import { deleteAllData as deleteAllStoredData, type Settings } from '../db/db'
 import { defaultSettings, loadSettings, saveSettings } from '../db/settings'
 import { SettingsContext } from './SettingsContext'
@@ -35,9 +36,14 @@ export default function SettingsProvider({ children }: { children: ReactNode }) 
     setSettings(defaultSettings)
   }, [])
 
+  const importData = useCallback(async (backup: Backup) => {
+    await importBackup(backup)
+    setSettings(await loadSettings())
+  }, [])
+
   const value = useMemo(
-    () => (settings ? { settings, updateSettings, deleteAllData } : null),
-    [settings, updateSettings, deleteAllData],
+    () => (settings ? { settings, updateSettings, deleteAllData, importData } : null),
+    [settings, updateSettings, deleteAllData, importData],
   )
 
   if (!value) return null

@@ -1,4 +1,5 @@
 import Button from '@mui/material/Button'
+import Divider from '@mui/material/Divider'
 import Stack from '@mui/material/Stack'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
@@ -9,12 +10,13 @@ import { useSettings } from '../settings/SettingsContext'
 import type { DistanceUnit } from '../units'
 import ProfileFields from './profile/ProfileFields'
 import { convertHeight, initialProfileValues, profileFromValues } from './profile/profileValues'
+import SetupImport from './data/SetupImport'
 import SetupLayout from './SetupLayout'
 
 const heightUnitLabels: Record<DistanceUnit, string> = { mi: 'Feet and inches', km: 'Centimeters' }
 
 /** Full-screen startup step for the height, date of birth and sex that weight predictions depend on. */
-export default function ProfileScreen({ onSaved }: { onSaved: () => void }) {
+export default function ProfileScreen({ onSaved, onImported }: { onSaved: () => void; onImported: () => void }) {
   const { settings, updateSettings } = useSettings()
   const unit = settings.distanceUnit
   const [values, setValues] = useState(() => initialProfileValues())
@@ -70,6 +72,8 @@ export default function ProfileScreen({ onSaved }: { onSaved: () => void }) {
           Continue
         </Button>
       </Stack>
+      <Divider sx={{ my: 3 }} />
+      <SetupImport onImported={onImported} />
     </SetupLayout>
   )
 }

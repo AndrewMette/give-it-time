@@ -1,4 +1,5 @@
 import Button from '@mui/material/Button'
+import Divider from '@mui/material/Divider'
 import InputAdornment from '@mui/material/InputAdornment'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
@@ -9,15 +10,18 @@ import { useState, type FormEvent } from 'react'
 import { todayIso } from '../dates'
 import { saveWeightEntry } from '../db/weightEntries'
 import { useSettings } from '../settings/SettingsContext'
+import SetupImport from './data/SetupImport'
 import SetupLayout from './SetupLayout'
 import { toKg, weightUnitLabels, type WeightUnit } from '../units'
 
 interface FirstWeightScreenProps {
   onSaved: () => void
+  /** Called after importing a backup instead, which may or may not have had a weight. */
+  onImported: () => void
 }
 
 /** Full-screen first-run step that records the user's current weight, which other features depend on. */
-export default function FirstWeightScreen({ onSaved }: FirstWeightScreenProps) {
+export default function FirstWeightScreen({ onSaved, onImported }: FirstWeightScreenProps) {
   const { settings, updateSettings } = useSettings()
   const [weight, setWeight] = useState('')
   const [saving, setSaving] = useState(false)
@@ -80,6 +84,8 @@ export default function FirstWeightScreen({ onSaved }: FirstWeightScreenProps) {
           Continue
         </Button>
       </Stack>
+      <Divider sx={{ my: 3 }} />
+      <SetupImport onImported={onImported} />
     </SetupLayout>
   )
 }
