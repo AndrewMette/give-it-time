@@ -25,3 +25,16 @@ export async function listDailyNetCalories(): Promise<DailyNetCalories[]> {
     return { date, eaten: dayEaten, burned: dayBurned, net: dayEaten - dayBurned }
   })
 }
+
+export interface DailyExercise {
+  date: IsoDate
+  burned: number
+}
+
+/** Calories burned by logged exercise for each day with any, oldest first, whether or not food was logged. */
+export async function listDailyExercise(): Promise<DailyExercise[]> {
+  const db = await getDb()
+  const burned = new Map<IsoDate, number>()
+  for (const entry of await db.getAll('exerciseLog')) burned.set(entry.date, (burned.get(entry.date) ?? 0) + entry.caloriesBurned)
+  return [...burned.keys()].sort().map((date) => ({ date, burned: Math.round(burned.get(date) ?? 0) }))
+}

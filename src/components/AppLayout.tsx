@@ -5,6 +5,7 @@ import Container from '@mui/material/Container'
 import Paper from '@mui/material/Paper'
 import { Link, Outlet, useLocation } from 'react-router'
 import { datedPath, useLogDate } from '../logDate'
+import OpenedOnProvider from './OpenedOnProvider'
 import { navItems, type NavItem } from '../routes'
 
 /** Matches the current pathname to a nav item, treating nested paths (e.g. /foods/123) and `childPaths` as their parent. */
@@ -17,6 +18,14 @@ function activeNavItem(pathname: string): NavItem | undefined {
 }
 
 export default function AppLayout() {
+  return (
+    <OpenedOnProvider>
+      <Layout />
+    </OpenedOnProvider>
+  )
+}
+
+function Layout() {
   const { pathname } = useLocation()
   const { date } = useLogDate()
   const active = activeNavItem(pathname)

@@ -1,5 +1,5 @@
 import { resetDb } from '../test/resetDb'
-import { listDailyNetCalories } from './dailyCalories'
+import { listDailyExercise, listDailyNetCalories } from './dailyCalories'
 import { saveExerciseLogEntry } from './exerciseLog'
 import { saveFoodLogEntry } from './foodLog'
 
@@ -30,5 +30,19 @@ describe('listDailyNetCalories', () => {
   it('leaves out days with exercise but no food logged', async () => {
     await exercise('walk', '2026-12-21', 200)
     expect(await listDailyNetCalories()).toEqual([])
+  })
+})
+
+describe('listDailyExercise', () => {
+  it('totals exercise for every day with any, oldest first, with or without food logged', async () => {
+    await exercise('walk', '2026-12-22', 200.6)
+    await exercise('run', '2026-12-22', 100)
+    await exercise('swim', '2026-12-21', 300)
+    await food('lunch', '2026-12-20', 600)
+
+    expect(await listDailyExercise()).toEqual([
+      { date: '2026-12-21', burned: 300 },
+      { date: '2026-12-22', burned: 301 },
+    ])
   })
 })

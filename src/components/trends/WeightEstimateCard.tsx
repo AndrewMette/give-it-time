@@ -18,10 +18,21 @@ interface WeightEstimateCardProps {
   weightUnit: WeightUnit
 }
 
+/** e.g. "4 logged, 1 with only exercise logged (average eating assumed), 2 assumed to match your recent average". */
+function describeDays({ loggedDays, exerciseOnlyDays }: WeightPrediction, unloggedDays: number): string {
+  return [
+    `${loggedDays} logged`,
+    exerciseOnlyDays > 0 && `${exerciseOnlyDays} with only exercise logged (average eating assumed)`,
+    unloggedDays > 0 && `${unloggedDays} assumed to match your recent average`,
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
 /** Today's predicted weight, and the daily burn it's based on. */
 export default function WeightEstimateCard({ prediction, weighedInToday, expenditure, weightUnit }: WeightEstimateCardProps) {
   const { learned } = expenditure
-  const estimatedDays = prediction ? prediction.days - prediction.loggedDays : 0
+  const unloggedDays = prediction ? prediction.days - prediction.loggedDays - prediction.exerciseOnlyDays : 0
 
   return (
     <Card variant="outlined">
@@ -42,9 +53,7 @@ export default function WeightEstimateCard({ prediction, weighedInToday, expendi
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
                   {prediction.days} {prediction.days === 1 ? 'day' : 'days'} since then
-                  {estimatedDays === 0
-                    ? ', all with food logged.'
-                    : `: ${prediction.loggedDays} logged, ${estimatedDays} assumed to match your recent average.`}
+                  {prediction.loggedDays === prediction.days ? ', all with food logged.' : `: ${describeDays(prediction, unloggedDays)}.`}
                 </Typography>
               </>
             ) : (

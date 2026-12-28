@@ -4,6 +4,7 @@ import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import { useState, type FormEvent } from 'react'
 import type { IsoDate, WeightEntry } from '../../db/db'
+import DateStepper from '../DateStepper'
 import { todayIso } from '../../dates'
 import { formatWeight, toKg, type WeightUnit } from '../../units'
 
@@ -21,7 +22,7 @@ export default function WeightEntryForm({ weightUnit, existingEntries, onSave }:
 
   const existing = existingEntries.find((entry) => entry.date === date)
   const weightValue = Number(weight)
-  const isValid = date !== '' && weight.trim() !== '' && Number.isFinite(weightValue) && weightValue > 0
+  const isValid = weight.trim() !== '' && Number.isFinite(weightValue) && weightValue > 0
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -37,14 +38,10 @@ export default function WeightEntryForm({ weightUnit, existingEntries, onSave }:
 
   return (
     <Stack component="form" spacing={2} onSubmit={handleSubmit} noValidate>
-      <TextField
-        label="Date"
-        type="date"
+      <DateStepper
         value={date}
-        onChange={(event) => setDate(event.target.value)}
-        required
-        helperText={existing && `Replaces ${formatWeight(existing.weightKg, weightUnit)} already recorded for this day`}
-        slotProps={{ inputLabel: { shrink: true } }}
+        onChange={setDate}
+        note={existing && `Replaces ${formatWeight(existing.weightKg, weightUnit)} already recorded for this day`}
       />
       <TextField
         label="Weight"

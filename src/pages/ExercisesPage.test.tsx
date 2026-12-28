@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { addDays, todayIso } from '../dates'
 import { listExerciseLogEntries, saveExerciseLogEntry } from '../db/exerciseLog'
@@ -336,6 +336,28 @@ describe('ExercisesPage', () => {
     await user.type(screen.getByRole('spinbutton', { name: /Minutes/ }), '45')
     await user.click(screen.getByRole('button', { name: 'Add exercise' }))
     expect(await entryRow('Pickleball')).toHaveTextContent('45 min · 300 cal')
+  })
+
+  it('logs to the day the page was opened on when left open past midnight', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 27, 23, 30), advanceTimers: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
+      renderAppAt('/exercises')
+      await chooseExercise(user, 'Other')
+      await user.type(screen.getByRole('textbox', { name: /Name/ }), 'Late walk')
+      await user.type(screen.getByRole('spinbutton', { name: /Calories burned/ }), '150')
+
+      jest.setSystemTime(new Date(2026, 11, 28, 8, 0))
+      fireEvent(document, new Event('visibilitychange'))
+      expect(await screen.findByRole('button', { name: 'Back to today' })).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Add exercise' }))
+
+      expect(await entryRow('Late walk')).toBeInTheDocument()
+      expect((await listExerciseLogEntries('2026-12-27')).map((e) => e.label)).toEqual(['Late walk'])
+      expect(await listExerciseLogEntries('2026-12-28')).toEqual([])
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it('asks for a weight when none is recorded', async () => {

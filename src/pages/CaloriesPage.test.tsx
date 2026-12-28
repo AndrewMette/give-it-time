@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { addDays, todayIso } from '../dates'
+import { addDays, formatIsoDate, todayIso } from '../dates'
 import type { BasicFood, RecipeFood } from '../db/db'
 import { saveExerciseLogEntry } from '../db/exerciseLog'
 import { listFoodLogEntries, saveFoodLogEntry } from '../db/foodLog'
@@ -253,6 +253,52 @@ describe('CaloriesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Back to today' }))
     expect(router.state.location.search).toBe('')
     expect(await screen.findByText('Nothing logged yet today.')).toBeInTheDocument()
+  })
+
+  describe('left open past midnight', () => {
+    // Timers run in step with the real clock, so IndexedDB and the user's typing work as usual.
+    beforeEach(() => jest.useFakeTimers({ now: new Date(2026, 11, 27, 23, 30), advanceTimers: true }))
+    afterEach(() => jest.useRealTimers())
+
+    function nextMorning() {
+      jest.setSystemTime(new Date(2026, 11, 28, 8, 0))
+      // The phone was asleep: the app finds out the day changed when it comes back to the foreground.
+      fireEvent(document, new Event('visibilitychange'))
+    }
+
+    it('logs food to the day the form was opened for', async () => {
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
+      const { router } = renderAppAt('/log-food')
+      await user.type(await screen.findByRole('combobox', { name: 'Food' }), 'Late snack')
+      await user.type(screen.getByRole('spinbutton', { name: /Calories/ }), '300')
+      expect(screen.getByText(/^Today, /)).toBeInTheDocument()
+
+      nextMorning()
+      // No longer "Today", but still the day it was opened on.
+      expect(await screen.findByText(formatIsoDate('2026-12-27'))).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Log' }))
+
+      await waitFor(() => expect(router.state.location.search).toBe('?date=2026-12-27'))
+      expect(await entryRow('Late snack')).toBeInTheDocument()
+      expect((await listFoodLogEntries('2026-12-27')).map((e) => e.name)).toEqual(['Late snack'])
+      expect(await listFoodLogEntries('2026-12-28')).toEqual([])
+    })
+
+    it('starts on the new day once the user navigates', async () => {
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
+      renderAppAt('/')
+      expect(await screen.findByLabelText('Date')).toHaveValue('2026-12-27')
+
+      nextMorning()
+      expect(await screen.findByRole('button', { name: 'Back to today' })).toBeInTheDocument()
+      await user.click(screen.getByRole('link', { name: 'Log food' }))
+      await user.click(screen.getByRole('link', { name: 'Calories' }))
+      expect(await screen.findByLabelText('Date')).toHaveValue('2026-12-27')
+
+      await user.click(screen.getByRole('button', { name: 'Back to today' }))
+      expect(await screen.findByLabelText('Date')).toHaveValue('2026-12-28')
+      expect(screen.getByText('Today')).toBeInTheDocument()
+    })
   })
 
   it('jumps to a date typed into the date field', async () => {

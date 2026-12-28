@@ -185,6 +185,22 @@ describe('TrendsPage', () => {
       expect(screen.getByText(/^From the Mifflin-St Jeor formula/)).toBeInTheDocument()
     })
 
+    it('keeps exercise logged on a day without food, assuming the usual amount was eaten', async () => {
+      await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
+      await saveWeightEntry({ date: daysAgo(7), weightKg: 80 })
+      for (const n of [7, 6, 5, 4, 3]) await logFood(daysAgo(n), 1636)
+      await saveExerciseLogEntry({ id: 'run', date: daysAgo(2), activity: 'other', label: 'Run', minutes: 0, caloriesBurned: 400, loggedAt: 1 })
+      renderAppAt('/trends')
+
+      expect(
+        await screen.findByText(
+          '7 days since then: 5 logged, 1 with only exercise logged (average eating assumed), 1 assumed to match your recent average.',
+        ),
+      ).toBeInTheDocument()
+      // 5 days 500 under, the run's day 900 under, and the last day at the average of those: about 3967 cal.
+      expect(screen.getByText(/^−0\.5 kg since 80\.0 kg on/)).toBeInTheDocument()
+    })
+
     it('blends in what it learns once there are a few weeks of data', async () => {
       await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
       // Steady at 80 kg for four weeks on 2400 a day: the learned burn is 2400.

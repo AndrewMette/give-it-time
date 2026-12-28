@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { formatIsoDate, todayIso } from '../dates'
+import { addDays, formatIsoDate, todayIso } from '../dates'
 import { defaultSettings, saveSettings } from '../db/settings'
 import { listWeightEntries, saveWeightEntry } from '../db/weightEntries'
 import { renderAppAt } from '../test/renderWithRouter'
@@ -60,13 +60,38 @@ describe('WeightPage', () => {
     const user = userEvent.setup()
     renderAppAt('/weight')
 
-    const dateInput = await screen.findByLabelText(/Date/)
-    await user.clear(dateInput)
-    await user.type(dateInput, '2026-12-01')
+    fireEvent.change(await screen.findByLabelText(/Date/), { target: { value: '2026-12-01' } })
     await user.type(screen.getByRole('spinbutton', { name: /Weight/ }), '185')
     await user.click(screen.getByRole('button', { name: 'Save weight' }))
 
     await waitFor(async () => expect((await listWeightEntries()).map((e) => e.date)).toEqual(['2026-12-01']))
+  })
+
+  it("won't pick a future date", async () => {
+    renderAppAt('/weight')
+
+    const dateInput = await screen.findByLabelText(/Date/)
+    expect(dateInput).toHaveAttribute('max', todayIso())
+    expect(screen.getByRole('button', { name: 'Next day' })).toBeDisabled()
+    fireEvent.change(dateInput, { target: { value: addDays(todayIso(), 1) } })
+    expect(dateInput).toHaveValue(todayIso())
+  })
+
+  it('steps between days with the arrows, like the Calories page', async () => {
+    const user = userEvent.setup()
+    renderAppAt('/weight')
+    const yesterday = addDays(todayIso(), -1)
+
+    await user.click(await screen.findByRole('button', { name: 'Previous day' }))
+    expect(screen.getByLabelText(/Date/)).toHaveValue(yesterday)
+    expect(screen.getByText(formatIsoDate(yesterday))).toBeInTheDocument()
+    await user.type(screen.getByRole('spinbutton', { name: /Weight/ }), '185')
+    await user.click(screen.getByRole('button', { name: 'Save weight' }))
+    await waitFor(async () => expect((await listWeightEntries()).map((e) => e.date)).toEqual([yesterday]))
+
+    await user.click(screen.getByRole('button', { name: 'Back to today' }))
+    expect(screen.getByLabelText(/Date/)).toHaveValue(todayIso())
+    expect(screen.getByText('Today')).toBeInTheDocument()
   })
 
   it('lists history most recent first in the chosen unit', async () => {
@@ -139,7 +164,6 @@ describe('WeightPage', () => {
   })
 
   it('notes when saving will replace the weight already recorded for the chosen date', async () => {
-    const user = userEvent.setup()
     await saveWeightEntry({ date: todayIso(), weightKg: toKg(181, 'lb') })
     await saveWeightEntry({ date: '2026-12-01', weightKg: toKg(185, 'lb') })
     renderAppAt('/weight')
@@ -147,12 +171,10 @@ describe('WeightPage', () => {
     expect(await screen.findByText('Replaces 181.0 lb already recorded for this day')).toBeInTheDocument()
 
     const dateInput = screen.getByLabelText(/Date/)
-    await user.clear(dateInput)
-    await user.type(dateInput, '2026-12-01')
+    fireEvent.change(dateInput, { target: { value: '2026-12-01' } })
     expect(screen.getByText('Replaces 185.0 lb already recorded for this day')).toBeInTheDocument()
 
-    await user.clear(dateInput)
-    await user.type(dateInput, '2026-11-15')
+    fireEvent.change(dateInput, { target: { value: '2026-11-15' } })
     expect(screen.queryByText(/already recorded for this day/)).not.toBeInTheDocument()
   })
 })

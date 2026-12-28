@@ -10,7 +10,7 @@ import type { YAxis } from '@mui/x-charts/models'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { addDays, formatIsoDate, todayIso, toIsoDate } from '../dates'
-import { listDailyNetCalories, type DailyNetCalories } from '../db/dailyCalories'
+import { listDailyExercise, listDailyNetCalories, type DailyExercise, type DailyNetCalories } from '../db/dailyCalories'
 import type { IsoDate, Profile, TrendLine, TrendRange, WeightEntry } from '../db/db'
 import { loadProfile } from '../db/profile'
 import WeightEstimateCard from '../components/trends/WeightEstimateCard'
@@ -45,6 +45,8 @@ interface TrendData {
   weights: WeightEntry[]
   /** Complete days only: today is left out, since its net calories are still changing. */
   calories: DailyNetCalories[]
+  /** Calories burned by exercise on each complete day with any, including days without food logged. */
+  exercise: DailyExercise[]
   /** The `AVERAGE_DAYS`-day average net calories for each day, from all complete days (so windows reach before a range). */
   averages: { date: IsoDate; value: number }[]
   /** Undefined only if setup was skipped (it's asked for at startup). */
@@ -52,14 +54,20 @@ interface TrendData {
 }
 
 async function loadTrends(): Promise<TrendData> {
-  const [weights, allCalories, profile] = await Promise.all([listWeightEntries(), listDailyNetCalories(), loadProfile()])
+  const [weights, allCalories, allExercise, profile] = await Promise.all([
+    listWeightEntries(),
+    listDailyNetCalories(),
+    listDailyExercise(),
+    loadProfile(),
+  ])
   const today = todayIso()
   const calories = allCalories.filter((day) => day.date < today)
+  const exercise = allExercise.filter((day) => day.date < today)
   const averages = rollingAverage(
     calories.map((day) => ({ date: day.date, value: day.net })),
     AVERAGE_DAYS,
   )
-  return { weights, calories, averages, profile }
+  return { weights, calories, exercise, averages, profile }
 }
 
 export default function TrendsPage() {
@@ -173,9 +181,9 @@ export default function TrendsPage() {
   const today = todayIso()
   const lastWeight = data?.weights.at(-1)
   const expenditure =
-    data?.profile && lastWeight ? estimateExpenditure({ profile: data.profile, weights: data.weights, days: data.calories, today }) : undefined
+    data?.profile && lastWeight ? estimateExpenditure({ profile: data.profile, weights: data.weights, days: data.calories, exercise: data.exercise, today }) : undefined
   const prediction =
-    data && expenditure ? predictWeight({ weights: data.weights, days: data.calories, expenditure: expenditure.estimate, today }) : undefined
+    data && expenditure ? predictWeight({ weights: data.weights, days: data.calories, exercise: data.exercise, expenditure: expenditure.estimate, today }) : undefined
 
   function toggleLine(line: TrendLine) {
     updateSettings({
