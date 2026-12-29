@@ -3,6 +3,7 @@ import Typography from '@mui/material/Typography'
 import { useNavigate, useParams } from 'react-router'
 import BasicFoodForm from '../components/foods/BasicFoodForm'
 import RecipeForm from '../components/foods/RecipeForm'
+import LoadProblem from '../components/LoadProblem'
 import type { Food } from '../db/db'
 import { saveFood } from '../db/foods'
 import { useFoods } from '../foods/useFoods'
@@ -15,9 +16,10 @@ interface FoodEditorPageProps {
 /** Creates a food or recipe, or edits the one named by the `:foodId` route param. */
 export default function FoodEditorPage({ kind = 'basic' }: FoodEditorPageProps) {
   const { foodId } = useParams()
-  const { foods } = useFoods()
+  const { foods, error, failed, retry } = useFoods()
   const navigate = useNavigate()
 
+  if (failed) return <LoadProblem what="your foods" error={error} onRetry={retry} />
   if (!foods) return null
 
   const existing = foodId ? foods.find((food) => food.id === foodId) : undefined

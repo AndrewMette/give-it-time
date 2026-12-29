@@ -1,10 +1,9 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { openDB } from 'idb'
 import { addDays, formatIsoDate, todayIso } from '../dates'
-import { DB_NAME, DB_VERSION } from '../db/db'
 import { defaultSettings, saveSettings } from '../db/settings'
 import { listWeightEntries, saveWeightEntry } from '../db/weightEntries'
+import { breakDb } from '../test/breakDb'
 import { renderAppAt } from '../test/renderWithRouter'
 import { resetDb } from '../test/resetDb'
 import { toKg } from '../units'
@@ -100,8 +99,7 @@ describe('WeightPage', () => {
     const user = userEvent.setup()
     renderAppAt('/weight')
     await user.type(await screen.findByRole('spinbutton', { name: /Weight/ }), '185')
-    // A newer version of the app opening in another tab takes the database from this one.
-    ;(await openDB(DB_NAME, DB_VERSION + 1)).close()
+    await breakDb()
 
     await user.click(screen.getByRole('button', { name: 'Save weight' }))
 
@@ -181,6 +179,35 @@ describe('WeightPage', () => {
     expect(await listWeightEntries()).toEqual([{ id: '2026-12-20', date: '2026-12-20', weightKg: 82 }])
   })
 
+  it('says when a weight can’t be deleted, keeps it listed, and offers no Undo', async () => {
+    const user = userEvent.setup()
+    await saveWeightEntry({ date: '2026-12-20', weightKg: 82 })
+    renderAppAt('/weight')
+    const remove = await screen.findByRole('button', { name: `Delete weight for ${formatIsoDate('2026-12-20')}` })
+    await breakDb()
+
+    await user.click(remove)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Couldn’t delete that weight. Give It Time was updated in another tab or window. Reload the app to keep going.',
+    )
+    expect(historyRows()).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+  })
+
+  it('says when Undo fails', async () => {
+    const user = userEvent.setup()
+    await saveWeightEntry({ date: '2026-12-20', weightKg: 82 })
+    renderAppAt('/weight')
+    await user.click(await screen.findByRole('button', { name: `Delete weight for ${formatIsoDate('2026-12-20')}` }))
+    const undo = await screen.findByRole('button', { name: 'Undo' })
+    await breakDb()
+
+    await user.click(undo)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Couldn’t restore that weight\./)
+  })
+
   it('notes when saving will replace the weight already recorded for the chosen date', async () => {
     await saveWeightEntry({ date: todayIso(), weightKg: toKg(181, 'lb') })
     await saveWeightEntry({ date: '2026-12-01', weightKg: toKg(185, 'lb') })
@@ -194,5 +221,17 @@ describe('WeightPage', () => {
 
     fireEvent.change(dateInput, { target: { value: '2026-11-15' } })
     expect(screen.queryByText(/already recorded for this day/)).not.toBeInTheDocument()
+  })
+
+  it('shows a problem instead of an empty history when weights can’t be loaded', async () => {
+    const user = userEvent.setup()
+    renderAppAt('/')
+    await screen.findByText('Nothing logged yet today.')
+    await breakDb()
+
+    await user.click(screen.getByRole('link', { name: 'Weight' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load your weights.')
+    expect(screen.queryByText('No weights recorded yet.')).not.toBeInTheDocument()
   })
 })

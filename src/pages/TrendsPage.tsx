@@ -7,13 +7,14 @@ import Typography from '@mui/material/Typography'
 import { useColorScheme } from '@mui/material/styles'
 import { LineChart, type LineSeries } from '@mui/x-charts/LineChart'
 import type { YAxis } from '@mui/x-charts/models'
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { addDays, formatIsoDate, todayIso, toIsoDate } from '../dates'
 import { listDailyExercise, listDailyNetCalories, type DailyExercise, type DailyNetCalories } from '../db/dailyCalories'
 import type { IsoDate, Profile, TrendLine, TrendRange, WeightEntry } from '../db/db'
 import { loadProfile } from '../db/profile'
+import LoadProblem from '../components/LoadProblem'
 import WeightEstimateCard from '../components/trends/WeightEstimateCard'
+import { useLoad } from '../components/useLoad'
 import { defaultSettings } from '../db/settings'
 import { listWeightEntries } from '../db/weightEntries'
 import { formatCalories } from '../foods/nutrition'
@@ -82,17 +83,7 @@ export default function TrendsPage() {
   const { mode, systemMode } = useColorScheme()
   // The chart draws with SVG attributes, which can't use the theme's CSS variables, so pass the current scheme's colors.
   const scheme = (mode === 'system' ? systemMode : mode) ?? 'light'
-  const [data, setData] = useState<TrendData | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    loadTrends().then((loaded) => {
-      if (!cancelled) setData(loaded)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  const { data, error, failed, retry } = useLoad(loadTrends)
 
   const from = addDays(todayIso(), -range.days)
   const inRange = (date: IsoDate) => date >= from
@@ -196,6 +187,8 @@ export default function TrendsPage() {
       <Typography variant="h5" component="h1">
         Trends
       </Typography>
+
+      {failed && <LoadProblem what="your trends" error={error} onRetry={retry} />}
 
       {data && data.weights.length < 2 && data.calories.length === 0 ? (
         <Typography color="text.secondary">

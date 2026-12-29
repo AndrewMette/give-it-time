@@ -14,6 +14,7 @@ import type { Food, FoodLogEntry, Macro, Nutrients } from '../db/db'
 import { saveFoodLogEntry } from '../db/foodLog'
 import { datedPath, useLogDate } from '../logDate'
 import { useSave } from '../components/useSave'
+import LoadProblem from '../components/LoadProblem'
 import { trackedMacros } from '../foods/macros'
 import {
   describeServing,
@@ -32,7 +33,8 @@ function defaultAmount(food: Food): string {
 }
 
 export default function LogFoodPage() {
-  const { foods } = useFoods()
+  const { foods, error, failed, retry } = useFoods()
+  if (failed) return <LoadProblem what="your foods" error={error} onRetry={retry} />
   if (!foods) return null
   return <LogFoodForm foods={foods} />
 }

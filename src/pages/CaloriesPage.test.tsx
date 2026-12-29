@@ -1,12 +1,12 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { openDB } from 'idb'
 import { addDays, formatIsoDate, todayIso } from '../dates'
-import { DB_NAME, DB_VERSION, type BasicFood, type RecipeFood } from '../db/db'
+import type { BasicFood, RecipeFood } from '../db/db'
 import { saveExerciseLogEntry } from '../db/exerciseLog'
 import { listFoodLogEntries, saveFoodLogEntry } from '../db/foodLog'
 import { saveFood } from '../db/foods'
 import { defaultSettings, saveSettings } from '../db/settings'
+import { breakDb } from '../test/breakDb'
 import { renderAppAt } from '../test/renderWithRouter'
 import { resetDb } from '../test/resetDb'
 
@@ -154,7 +154,7 @@ describe('CaloriesPage', () => {
     const { router } = renderAppAt('/log-food')
     await user.type(await screen.findByRole('combobox', { name: 'Food' }), 'Latte')
     await user.type(screen.getByRole('spinbutton', { name: /Calories/ }), '190')
-    ;(await openDB(DB_NAME, DB_VERSION + 1)).close()
+    await breakDb()
 
     await user.click(screen.getByRole('button', { name: 'Log' }))
 
@@ -332,5 +332,21 @@ describe('CaloriesPage', () => {
   ])('shows today for %s in the URL', async (_, date) => {
     renderAppAt(`/?date=${date()}`)
     expect(await screen.findByLabelText('Date')).toHaveValue(todayIso())
+  })
+
+  it('shows a problem instead of an empty day when the day can’t be loaded', async () => {
+    const user = userEvent.setup()
+    renderAppAt('/')
+    await screen.findByText('Nothing logged yet today.')
+    await breakDb()
+
+    await user.click(screen.getByRole('button', { name: 'Previous day' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Couldn’t load this day’s calories. Give It Time was updated in another tab or window. Reload the app to keep going.',
+    )
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument()
+    expect(screen.queryByText('Nothing logged for this day.')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Net calories')).not.toBeInTheDocument()
   })
 })

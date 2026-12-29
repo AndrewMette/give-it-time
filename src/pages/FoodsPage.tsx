@@ -14,6 +14,7 @@ import Typography from '@mui/material/Typography'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import AppSnackbar from '../components/AppSnackbar'
+import LoadProblem from '../components/LoadProblem'
 import type { Food } from '../db/db'
 import { deleteFood, saveFood } from '../db/foods'
 import {
@@ -26,6 +27,7 @@ import {
   type FoodsById,
 } from '../foods/nutrition'
 import { trackedMacros, type MacroDefinition } from '../foods/macros'
+import { useAttempt } from '../errors/ErrorNoticeContext'
 import { useSettings } from '../settings/SettingsContext'
 import { useFoods } from '../foods/useFoods'
 
@@ -57,7 +59,8 @@ function describeFood(food: Food, foodsById: FoodsById, macros: MacroDefinition[
 }
 
 export default function FoodsPage() {
-  const { foods, reload } = useFoods()
+  const attempt = useAttempt()
+  const { foods, error, failed, reload, retry } = useFoods()
   const macros = trackedMacros(useSettings().settings)
   const [query, setQuery] = useState('')
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -65,6 +68,7 @@ export default function FoodsPage() {
 
   const foodsById = useMemo(() => indexFoods(foods ?? []), [foods])
 
+  if (failed) return <LoadProblem what="your foods" error={error} onRetry={retry} />
   if (!foods) return null
 
   const normalizedQuery = query.trim().toLowerCase()
@@ -81,14 +85,15 @@ export default function FoodsPage() {
       showNotice(`Can't delete ${food.name}. It's used in ${usedIn.map((recipe) => recipe.name).join(', ')}.`)
       return
     }
-    await deleteFood(food.id)
+    if (!(await attempt(`delete ${food.name}`, () => deleteFood(food.id)))) return
     showNotice(`Deleted ${food.name}`, food)
     await reload()
   }
 
   async function handleUndo() {
-    if (!notice?.restore) return
-    await saveFood(notice.restore)
+    const restore = notice?.restore
+    if (!restore) return
+    if (!(await attempt(`restore ${restore.name}`, () => saveFood(restore)))) return
     await reload()
   }
 

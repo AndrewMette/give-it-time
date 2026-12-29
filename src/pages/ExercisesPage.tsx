@@ -12,10 +12,11 @@ import MenuItem from '@mui/material/MenuItem'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import AppSnackbar from '../components/AppSnackbar'
 import DayPicker from '../components/DayPicker'
+import LoadProblem from '../components/LoadProblem'
 import type { ExerciseLogEntry, IsoDate, WeightEntry } from '../db/db'
 import {
   deleteExerciseLogEntry,
@@ -37,6 +38,8 @@ import {
 } from '../exercises/activities'
 import { formatCalories } from '../foods/nutrition'
 import { useLogDate } from '../logDate'
+import { useAttempt } from '../errors/ErrorNoticeContext'
+import { useLoad } from '../components/useLoad'
 import { useSave } from '../components/useSave'
 import { useSettings } from '../settings/SettingsContext'
 import {
@@ -54,7 +57,6 @@ import {
 } from '../units'
 
 interface DayData {
-  date: IsoDate
   entries: ExerciseLogEntry[]
   /** The weight calculations use for this day; undefined if no weight is recorded at all. */
   weight: WeightEntry | undefined
@@ -62,7 +64,7 @@ interface DayData {
 
 async function loadDay(date: IsoDate): Promise<DayData> {
   const [entries, weight] = await Promise.all([listExerciseLogEntries(date), weightOnDate(date)])
-  return { date, entries, weight }
+  return { entries, weight }
 }
 
 /** Above this share of body weight, carrying a load costs more than counting it as extra body weight estimates. */
@@ -102,8 +104,9 @@ function describeEntry(entry: ExerciseLogEntry, distanceUnit: DistanceUnit, weig
 
 export default function ExercisesPage() {
   const { date, isToday } = useLogDate()
+  const attempt = useAttempt()
   const { weightUnit, distanceUnit, showAddedWeight } = useSettings().settings
-  const [day, setDay] = useState<DayData | null>(null)
+  const { data: current, error: loadError, failed, reload, retry } = useLoad(useCallback(() => loadDay(date), [date]))
   const [activityId, setActivityId] = useState<ActivityId>(activities[0].id)
   const [variantId, setVariantId] = useState<string | undefined>(undefined)
   const [minutes, setMinutes] = useState('')
@@ -121,26 +124,18 @@ export default function ExercisesPage() {
 
   useEffect(() => {
     let cancelled = false
-    loadDay(date).then((loaded) => {
-      if (!cancelled) setDay(loaded)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [date])
-
-  useEffect(() => {
-    let cancelled = false
-    latestAddedWeightKg().then((kg) => {
-      if (!cancelled && kg !== undefined) setAddedWeight((current) => current || String(Math.round(fromKg(kg, weightUnit) * 10) / 10))
-    })
+    latestAddedWeightKg().then(
+      (kg) => {
+        if (!cancelled && kg !== undefined) setAddedWeight((current) => current || String(Math.round(fromKg(kg, weightUnit) * 10) / 10))
+      },
+      // Only a prefill: if it can't be read, the field just starts blank.
+      () => {},
+    )
     return () => {
       cancelled = true
     }
   }, [weightUnit])
 
-  // Until the newly chosen day loads, show nothing rather than the previous day's entries.
-  const current = day?.date === date ? day : null
   const activity = findActivity(activityId) ?? activities[0]
   const isCustom = activity.kind === 'custom'
   const variant = findVariant(activity, variantId) ?? (activity.kind === 'variants' ? defaultVariant(activity) : undefined)
@@ -206,20 +201,20 @@ export default function ExercisesPage() {
     setElevation('')
     setLabel('')
     setCalories('')
-    setDay(await loadDay(date))
+    await reload()
   }
 
   async function handleDelete(entry: ExerciseLogEntry) {
-    await deleteExerciseLogEntry(entry.id)
+    if (!(await attempt('delete that exercise', () => deleteExerciseLogEntry(entry.id)))) return
     setLastDeleted(entry)
     setUndoOpen(true)
-    setDay(await loadDay(date))
+    await reload()
   }
 
   async function handleUndo() {
     if (!lastDeleted) return
-    await saveExerciseLogEntry(lastDeleted)
-    setDay(await loadDay(date))
+    if (!(await attempt('restore that exercise', () => saveExerciseLogEntry(lastDeleted)))) return
+    await reload()
   }
 
   const entries = current?.entries ?? []
@@ -235,19 +230,23 @@ export default function ExercisesPage() {
         <DayPicker path="/exercises" />
       </Stack>
 
-      <Card variant="outlined">
-        <CardContent>
-          <Typography variant="overline" color="text.secondary" component="h2">
-            Burned
-          </Typography>
-          <Typography variant="h4" component="p" aria-label="Calories burned">
-            {formatCalories(totalCalories)}
-          </Typography>
-          <Typography color="text.secondary" aria-label="Minutes exercised">
-            {formatMinutes(totalMinutes)}
-          </Typography>
-        </CardContent>
-      </Card>
+      {failed && <LoadProblem what="this day’s exercises" error={loadError} onRetry={retry} />}
+
+      {!failed && (
+        <Card variant="outlined">
+          <CardContent>
+            <Typography variant="overline" color="text.secondary" component="h2">
+              Burned
+            </Typography>
+            <Typography variant="h4" component="p" aria-label="Calories burned">
+              {formatCalories(totalCalories)}
+            </Typography>
+            <Typography color="text.secondary" aria-label="Minutes exercised">
+              {formatMinutes(totalMinutes)}
+            </Typography>
+          </CardContent>
+        </Card>
+      )}
 
       {current && (
         <Stack component="form" spacing={2} onSubmit={handleSubmit} noValidate>

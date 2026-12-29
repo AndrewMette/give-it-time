@@ -6,6 +6,7 @@ import { loadProfile, saveProfile } from '../db/profile'
 import { defaultSettings, loadSettings, saveSettings } from '../db/settings'
 import { listWeightEntries, saveWeightEntry } from '../db/weightEntries'
 import { formatIsoDate, todayIso } from '../dates'
+import { breakDb } from '../test/breakDb'
 import { renderAppAt } from '../test/renderWithRouter'
 import { resetDb } from '../test/resetDb'
 
@@ -76,6 +77,18 @@ describe('SettingsPage', () => {
     expect(screen.getByRole('spinbutton', { name: 'Centimeters' })).toHaveValue(178)
     expect(screen.queryByRole('spinbutton', { name: 'Feet' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+
+  it('puts a setting back and says so when it can’t be saved', async () => {
+    const user = userEvent.setup()
+    renderAppAt('/settings')
+    const kilograms = await screen.findByRole('radio', { name: 'Kilograms (kg)' })
+    await breakDb()
+
+    await user.click(kilograms)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Couldn’t save that setting\./)
+    expect(screen.getByRole('radio', { name: 'Pounds (lb)' })).toBeChecked()
   })
 
   it('turns on asking for added weight', async () => {
@@ -238,6 +251,32 @@ describe('SettingsPage', () => {
 
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
       expect((await listWeightEntries()).map((entry) => entry.date)).toEqual(['2026-12-27'])
+    })
+
+    it('says when deleting everything fails', async () => {
+      const user = userEvent.setup()
+      renderAppAt('/settings')
+      await user.click(await screen.findByRole('button', { name: 'Delete all data' }))
+      await breakDb()
+
+      await user.click(within(screen.getByRole('dialog', { name: 'Delete all data?' })).getByRole('button', { name: 'Delete everything' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/^Couldn’t delete your data\./)
+      expect(screen.queryByText('All data deleted')).not.toBeInTheDocument()
+    })
+
+    it('says when an import fails', async () => {
+      const user = userEvent.setup()
+      const file = await backupFile()
+      renderAppAt('/settings')
+      await user.upload(await screen.findByLabelText('Import data'), file)
+      const dialog = await screen.findByRole('dialog', { name: 'Replace all data?' })
+      await breakDb()
+
+      await user.click(within(dialog).getByRole('button', { name: 'Replace data' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/^Couldn’t import that backup\./)
+      expect(screen.queryByText('Data imported')).not.toBeInTheDocument()
     })
 
     it('says why a file can’t be imported, and changes nothing', async () => {

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { BasicFood, RecipeFood } from '../db/db'
 import { listFoods, saveFood } from '../db/foods'
 import { defaultSettings, saveSettings } from '../db/settings'
+import { breakDb } from '../test/breakDb'
 import { renderAppAt } from '../test/renderWithRouter'
 import { resetDb } from '../test/resetDb'
 
@@ -324,5 +325,30 @@ describe('FoodsPage', () => {
     expect(await screen.findByText("Can't delete Banana. It's used in Smoothie.")).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
     expect(await listFoods()).toHaveLength(3)
+  })
+
+  it('says when a food can’t be deleted, and keeps it', async () => {
+    const user = userEvent.setup()
+    await seed(banana, milk)
+    renderAppAt('/foods')
+    const remove = await screen.findByRole('button', { name: 'Delete Banana' })
+    await breakDb()
+
+    await user.click(remove)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Couldn’t delete Banana\./)
+    expect(screen.getByRole('link', { name: /^Banana/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+  })
+
+  it('shows a problem instead of an empty list when foods can’t be loaded', async () => {
+    const user = userEvent.setup()
+    renderAppAt('/')
+    await screen.findByText('Nothing logged yet today.')
+    await breakDb()
+
+    await user.click(screen.getByRole('link', { name: 'Foods' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load your foods.')
   })
 })

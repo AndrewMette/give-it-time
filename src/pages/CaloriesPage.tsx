@@ -9,14 +9,17 @@ import ListItem from '@mui/material/ListItem'
 import ListItemText from '@mui/material/ListItemText'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
 import AppSnackbar from '../components/AppSnackbar'
 import DayPicker from '../components/DayPicker'
+import LoadProblem from '../components/LoadProblem'
+import { useLoad } from '../components/useLoad'
 import type { FoodLogEntry, IsoDate } from '../db/db'
 import { listExerciseLogEntries } from '../db/exerciseLog'
 import { deleteFoodLogEntry, listFoodLogEntries, saveFoodLogEntry } from '../db/foodLog'
 import { datedPath, useLogDate } from '../logDate'
+import { useAttempt } from '../errors/ErrorNoticeContext'
 import { trackedMacros, type MacroDefinition } from '../foods/macros'
 import { addNutrients, formatAmount, formatCalories, formatMacros, noNutrients } from '../foods/nutrition'
 import { useSettings } from '../settings/SettingsContext'
@@ -36,7 +39,6 @@ function describeEntry(entry: FoodLogEntry, macros: MacroDefinition[]) {
 }
 
 interface DayData {
-  date: IsoDate
   foods: FoodLogEntry[]
   /** Total calories burned by exercise, from the Exercises page. */
   burned: number
@@ -44,42 +46,32 @@ interface DayData {
 
 async function loadDay(date: IsoDate): Promise<DayData> {
   const [foods, exercises] = await Promise.all([listFoodLogEntries(date), listExerciseLogEntries(date)])
-  return { date, foods, burned: exercises.reduce((sum, entry) => sum + entry.caloriesBurned, 0) }
+  return { foods, burned: exercises.reduce((sum, entry) => sum + entry.caloriesBurned, 0) }
 }
 
 export default function CaloriesPage() {
   const macros = trackedMacros(useSettings().settings)
   const { date, isToday } = useLogDate()
-  const [day, setDay] = useState<DayData | null>(null)
+  const attempt = useAttempt()
+  const { data: current, error, failed, reload, retry } = useLoad(useCallback(() => loadDay(date), [date]))
   // Kept separate from `undoOpen` so the bar's message stays put while it animates closed.
   const [lastDeleted, setLastDeleted] = useState<FoodLogEntry | null>(null)
   const [undoOpen, setUndoOpen] = useState(false)
 
-  useEffect(() => {
-    let cancelled = false
-    loadDay(date).then((loaded) => {
-      if (!cancelled) setDay(loaded)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [date])
-
   async function handleDelete(entry: FoodLogEntry) {
-    await deleteFoodLogEntry(entry.id)
+    if (!(await attempt(`delete ${entry.name}`, () => deleteFoodLogEntry(entry.id)))) return
     setLastDeleted(entry)
     setUndoOpen(true)
-    setDay(await loadDay(date))
+    await reload()
   }
 
   async function handleUndo() {
     if (!lastDeleted) return
-    await saveFoodLogEntry(lastDeleted)
-    setDay(await loadDay(date))
+    if (!(await attempt(`restore ${lastDeleted.name}`, () => saveFoodLogEntry(lastDeleted)))) return
+    await reload()
   }
 
-  // Until the newly chosen day loads, show nothing rather than the previous day's entries.
-  const current = day?.date === date ? day : null
+  // Until the newly chosen day loads, `current` is undefined, so nothing shows rather than the previous day's entries.
   const entries = current?.foods ?? null
   const total = (entries ?? []).reduce(addNutrients, noNutrients)
   // Net from the rounded figures, so the numbers shown always add up.
@@ -94,6 +86,8 @@ export default function CaloriesPage() {
         </Typography>
         <DayPicker path="/" />
       </Stack>
+
+      {failed && <LoadProblem what="this day’s calories" error={error} onRetry={retry} />}
 
       {current && (
         <Card variant="outlined">

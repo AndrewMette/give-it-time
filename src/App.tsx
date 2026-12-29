@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react'
 import { RouterProvider, type DataRouter } from 'react-router'
 import SetupGate from './components/SetupGate'
 import SplashScreen from './components/SplashScreen'
+import ErrorNoticeProvider from './errors/ErrorNoticeProvider'
 import SettingsProvider from './settings/SettingsProvider'
 import { theme } from './theme'
 
@@ -22,15 +23,17 @@ export default function App({ router, showSplash = true, requireSetup = true }: 
   return (
     <ThemeProvider theme={theme} noSsr>
       <CssBaseline enableColorScheme />
-      <SettingsProvider>
-        {requireSetup ? (
-          <SetupGate>
+      <ErrorNoticeProvider>
+        <SettingsProvider>
+          {requireSetup ? (
+            <SetupGate>
+              <RouterProvider router={router} />
+            </SetupGate>
+          ) : (
             <RouterProvider router={router} />
-          </SetupGate>
-        ) : (
-          <RouterProvider router={router} />
-        )}
-      </SettingsProvider>
+          )}
+        </SettingsProvider>
+      </ErrorNoticeProvider>
       {/* Rendered over the app so settings and the first page load while the splash plays. */}
       {splashVisible && <SplashScreen onDone={hideSplash} />}
     </ThemeProvider>

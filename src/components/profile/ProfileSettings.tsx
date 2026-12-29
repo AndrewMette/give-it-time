@@ -2,34 +2,28 @@ import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import type { Profile } from '../../db/db'
 import { loadProfile, saveProfile } from '../../db/profile'
 import { useSettings } from '../../settings/SettingsContext'
 import AppSnackbar from '../AppSnackbar'
+import LoadProblem from '../LoadProblem'
+import { useLoad } from '../useLoad'
 import { useSave } from '../useSave'
 import ProfileFields from './ProfileFields'
 import { initialProfileValues, profileFromValues, type ProfileValues } from './profileValues'
 
 /** The Settings section for editing the profile asked for at startup. */
 export default function ProfileSettings() {
-  const [saved, setSaved] = useState<Profile | undefined | null>(null)
+  const { data: saved, loaded, error, failed, retry } = useLoad(loadProfile)
 
-  useEffect(() => {
-    let cancelled = false
-    loadProfile().then((profile) => {
-      if (!cancelled) setSaved(profile)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  if (saved === null) return null
-  return <ProfileForm saved={saved} onSaved={setSaved} />
+  if (failed) return <LoadProblem what="your details" error={error} onRetry={retry} />
+  if (!loaded) return null
+  return <ProfileForm initial={saved} />
 }
 
-function ProfileForm({ saved, onSaved }: { saved: Profile | undefined; onSaved: (profile: Profile) => void }) {
+function ProfileForm({ initial }: { initial: Profile | undefined }) {
+  const [saved, setSaved] = useState(initial)
   const unit = useSettings().settings.distanceUnit
   const [values, setValues] = useState(() => initialProfileValues(saved))
   const [noticeOpen, setNoticeOpen] = useState(false)
@@ -50,7 +44,7 @@ function ProfileForm({ saved, onSaved }: { saved: Profile | undefined; onSaved: 
     event.preventDefault()
     if (!profile) return
     if (!(await save(() => saveProfile(profile)))) return
-    onSaved(profile)
+    setSaved(profile)
     setValues(initialProfileValues(profile))
     setNoticeOpen(true)
   }

@@ -3,6 +3,7 @@ import { importBackup, type Backup } from '../db/backup'
 import { deleteAllData as deleteAllStoredData, onDbBlocked, type Settings } from '../db/db'
 import { defaultSettings, loadSettings, saveSettings } from '../db/settings'
 import StartupProblem from '../components/StartupProblem'
+import { useErrorNotice } from '../errors/ErrorNoticeContext'
 import { SettingsContext } from './SettingsContext'
 
 /**
@@ -12,6 +13,7 @@ import { SettingsContext } from './SettingsContext'
  */
 export default function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings | null>(null)
+  const { report } = useErrorNotice()
   const [problem, setProblem] = useState<{ error: unknown } | 'blocked' | null>(null)
   // Bumped by Try again to load once more.
   const [attempt, setAttempt] = useState(0)
@@ -41,10 +43,16 @@ export default function SettingsProvider({ children }: { children: ReactNode }) 
     async (changes: Partial<Settings>) => {
       if (!settings) return
       const next = { ...settings, ...changes }
+      // Shown right away; put back if it can't be saved (unless something else has changed since).
       setSettings(next)
-      await saveSettings(next)
+      try {
+        await saveSettings(next)
+      } catch (error) {
+        setSettings((current) => (current === next ? settings : current))
+        report('save that setting', error)
+      }
     },
-    [settings],
+    [settings, report],
   )
 
   const deleteAllData = useCallback(async () => {

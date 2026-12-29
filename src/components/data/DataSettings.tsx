@@ -3,6 +3,7 @@ import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 import { exportBackup, type Backup } from '../../db/backup'
+import { useAttempt } from '../../errors/ErrorNoticeContext'
 import { useSettings } from '../../settings/SettingsContext'
 import AppSnackbar from '../AppSnackbar'
 import DeleteAllDataDialog from '../DeleteAllDataDialog'
@@ -18,6 +19,7 @@ interface DataSettingsProps {
 /** Settings → Data: export a backup, import one (replacing everything), or delete everything. */
 export default function DataSettings({ onDataReplaced }: DataSettingsProps) {
   const { deleteAllData, importData } = useSettings()
+  const attempt = useAttempt()
   const [pendingImport, setPendingImport] = useState<Backup | null>(null)
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
   const [notice, setNotice] = useState<string>()
@@ -29,19 +31,24 @@ export default function DataSettings({ onDataReplaced }: DataSettingsProps) {
   }
 
   async function handleExport() {
-    if ((await saveBackupFile(await exportBackup())) === 'downloaded') showNotice('Backup downloaded')
+    await attempt('export your data', async () => {
+      if ((await saveBackupFile(await exportBackup())) === 'downloaded') showNotice('Backup downloaded')
+    })
   }
 
+  // On failure, the dialogs close and the error notice says why; importing is all-or-nothing, so nothing changed.
   async function handleImport(backup: Backup) {
-    await importData(backup)
+    const imported = await attempt('import that backup', () => importData(backup))
     setPendingImport(null)
+    if (!imported) return
     onDataReplaced()
     showNotice('Data imported')
   }
 
   async function handleDeleteAll() {
-    await deleteAllData()
+    const deleted = await attempt('delete your data', deleteAllData)
     setConfirmDeleteOpen(false)
+    if (!deleted) return
     onDataReplaced()
     showNotice('All data deleted')
   }

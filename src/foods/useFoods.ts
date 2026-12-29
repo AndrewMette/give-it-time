@@ -1,24 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
-import type { Food } from '../db/db'
+import { useLoad } from '../components/useLoad'
 import { listFoods } from '../db/foods'
 
-/** Loads all foods (sorted by name). `foods` is null until loaded. */
+/**
+ * Loads all foods (sorted by name). `foods` is undefined until loaded, or if loading failed: then show
+ * `<LoadProblem what="your foods" error={error} onRetry={retry} />`.
+ */
 export function useFoods() {
-  const [foods, setFoods] = useState<Food[] | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    listFoods().then((loaded) => {
-      if (!cancelled) setFoods(loaded)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  const reload = useCallback(async () => {
-    setFoods(await listFoods())
-  }, [])
-
-  return { foods, reload }
+  const { data: foods, error, failed, reload, retry } = useLoad(listFoods)
+  return { foods, error, failed, reload, retry }
 }
