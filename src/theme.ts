@@ -25,4 +25,13 @@ export const theme = createTheme({
     light: { palette: { primary: { main: primaryColors.light } } },
     dark: { palette: { primary: { main: primaryColors.dark } } },
   },
+  components: {
+    MuiCssBaseline: {
+      styleOverrides: {
+        // Always leave room for a scrollbar where one takes up space (desktop browsers), so the centered page
+        // doesn't shift sideways between pages that scroll and pages that don't.
+        html: { scrollbarGutter: 'stable' },
+      },
+    },
+  },
 })

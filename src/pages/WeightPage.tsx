@@ -42,10 +42,13 @@ export default function WeightPage() {
 
   return (
     <Stack spacing={3}>
-      <Typography variant="h5" component="h1">
-        Weight
-      </Typography>
-      <WeightEntryForm weightUnit={settings.weightUnit} existingEntries={entries ?? []} onSave={handleSave} />
+      {/* Grouped like the dated pages' title and day picker, so the date sits as close to the title. */}
+      <Stack spacing={2}>
+        <Typography variant="h5" component="h1">
+          Weight
+        </Typography>
+        <WeightEntryForm weightUnit={settings.weightUnit} existingEntries={entries ?? []} onSave={handleSave} />
+      </Stack>
       <Stack spacing={1}>
         <Typography variant="h6" component="h2">
           History
