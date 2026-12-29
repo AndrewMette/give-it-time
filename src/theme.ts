@@ -1,4 +1,5 @@
 import { createTheme } from '@mui/material/styles'
+import type { Macro } from './db/db'
 
 /** The app's brand green, used for the light theme, the splash screen, the icon, and the PWA theme color. */
 export const BRAND_GREEN = '#2e7d32'
@@ -6,8 +7,16 @@ export const BRAND_GREEN = '#2e7d32'
 /** Primary color per color scheme. Exported for drawing (e.g. SVG charts) that can't use the theme's CSS variables. */
 export const primaryColors = { light: BRAND_GREEN, dark: '#66bb6a' } as const
 
-/** A second series color per color scheme (MUI orange 800 / 300), for charts drawing more than one line. */
+/** A second chart color per color scheme (MUI orange 800 / 300), used for net calories. */
 export const accentColors = { light: '#ef6c00', dark: '#ffb74d' } as const
+
+/** Each macro's chart color per color scheme (MUI 700 / 300 shades), distinct from weight's green and net calories' orange. */
+export const macroColors: Record<Macro, { light: string; dark: string }> = {
+  proteinG: { light: '#1976d2', dark: '#64b5f6' }, // blue
+  carbsG: { light: '#7b1fa2', dark: '#ba68c8' }, // purple
+  fatG: { light: '#c2185b', dark: '#f06292' }, // pink
+  fiberG: { light: '#00838f', dark: '#4dd0e1' }, // cyan
+}
 
 // Light/dark follow the device's prefers-color-scheme setting.
 export const theme = createTheme({

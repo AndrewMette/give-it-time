@@ -1,5 +1,5 @@
 import { resetDb } from '../test/resetDb'
-import { listDailyExercise, listDailyNetCalories } from './dailyCalories'
+import { listDailyExercise, listDailyMacros, listDailyNetCalories } from './dailyCalories'
 import { saveExerciseLogEntry } from './exerciseLog'
 import { saveFoodLogEntry } from './foodLog'
 
@@ -43,6 +43,20 @@ describe('listDailyExercise', () => {
     expect(await listDailyExercise()).toEqual([
       { date: '2026-12-21', burned: 300 },
       { date: '2026-12-22', burned: 301 },
+    ])
+  })
+})
+
+describe('listDailyMacros', () => {
+  it('totals each macro for every day with food logged, oldest first', async () => {
+    await saveFoodLogEntry({ id: 'a', date: '2026-12-22', name: 'a', loggedAt: 1, calories: 300, proteinG: 20, carbsG: 30, fatG: 10, fiberG: 4 })
+    await saveFoodLogEntry({ id: 'b', date: '2026-12-22', name: 'b', loggedAt: 1, calories: 200, proteinG: 12.5, carbsG: 0, fatG: 5, fiberG: 0 })
+    await saveFoodLogEntry({ id: 'c', date: '2026-12-20', name: 'c', loggedAt: 1, calories: 100, proteinG: 1, carbsG: 2, fatG: 3, fiberG: 4 })
+    await exercise('walk', '2026-12-21', 200)
+
+    expect(await listDailyMacros()).toEqual([
+      { date: '2026-12-20', proteinG: 1, carbsG: 2, fatG: 3, fiberG: 4 },
+      { date: '2026-12-22', proteinG: 32.5, carbsG: 30, fatG: 15, fiberG: 4 },
     ])
   })
 })

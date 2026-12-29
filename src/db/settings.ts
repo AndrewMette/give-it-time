@@ -7,7 +7,7 @@ export const defaultSettings: Settings = {
   distanceUnit: 'mi',
   untrackedMacros: [],
   showAddedWeight: false,
-  hiddenTrendLines: [],
+  trendChart: 'weight',
   trendRange: '3m',
 }
 

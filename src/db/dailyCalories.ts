@@ -1,4 +1,5 @@
-import { getDb, type IsoDate } from './db'
+import { macroDefinitions } from '../foods/macros'
+import { getDb, type IsoDate, type Macro } from './db'
 
 export interface DailyNetCalories {
   date: IsoDate
@@ -37,4 +38,18 @@ export async function listDailyExercise(): Promise<DailyExercise[]> {
   const burned = new Map<IsoDate, number>()
   for (const entry of await db.getAll('exerciseLog')) burned.set(entry.date, (burned.get(entry.date) ?? 0) + entry.caloriesBurned)
   return [...burned.keys()].sort().map((date) => ({ date, burned: Math.round(burned.get(date) ?? 0) }))
+}
+
+export type DailyMacros = { date: IsoDate } & Record<Macro, number>
+
+/** Grams of each macro eaten on each day with food logged, oldest first. */
+export async function listDailyMacros(): Promise<DailyMacros[]> {
+  const db = await getDb()
+  const days = new Map<IsoDate, DailyMacros>()
+  for (const entry of await db.getAll('foodLog')) {
+    const day = days.get(entry.date) ?? { date: entry.date, proteinG: 0, carbsG: 0, fatG: 0, fiberG: 0 }
+    for (const { key } of macroDefinitions) day[key] += entry[key]
+    days.set(entry.date, day)
+  }
+  return [...days.values()].sort((a, b) => a.date.localeCompare(b.date))
 }
