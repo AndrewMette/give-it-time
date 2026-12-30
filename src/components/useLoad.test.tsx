@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import LoadProblem from './LoadProblem'
+import { useCallback } from 'react'
 import { useLoad } from './useLoad'
 
 function Names({ load }: { load: () => Promise<string[]> }) {
@@ -46,5 +47,43 @@ describe('useLoad', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load the names.')
     expect(screen.queryByText('Ada')).not.toBeInTheDocument()
+  })
+
+  it('ignores a refresh for an earlier day that finishes after the day changed', async () => {
+    const user = userEvent.setup()
+    const pending: Record<string, (names: string[]) => void> = {}
+    const loadDay = (day: string) =>
+      new Promise<string[]>((resolve) => {
+        pending[day] = resolve
+      })
+    function Day({ day }: { day: string }) {
+      return <Names load={useCallback(() => loadDay(day), [day])} />
+    }
+    const { rerender } = render(<Day day="Monday" />)
+    await act(async () => pending.Monday(['Ada']))
+
+    // A change on Monday starts a refresh, then the user moves to Tuesday before it finishes.
+    await user.click(screen.getByRole('button', { name: 'Refresh' }))
+    const mondayRefresh = pending.Monday
+    rerender(<Day day="Tuesday" />)
+    await act(async () => pending.Tuesday(['Grace']))
+    await act(async () => mondayRefresh(['Ada', 'Alan']))
+
+    expect(screen.getByText('Grace')).toBeInTheDocument()
+  })
+
+  it('keeps the newest refresh when an older one finishes last', async () => {
+    const user = userEvent.setup()
+    const pending: ((names: string[]) => void)[] = []
+    const load = () => new Promise<string[]>((resolve) => pending.push(resolve))
+    render(<Names load={load} />)
+    await act(async () => pending[0](['Ada']))
+
+    await user.click(screen.getByRole('button', { name: 'Refresh' }))
+    await user.click(screen.getByRole('button', { name: 'Refresh' }))
+    await act(async () => pending[2](['Ada', 'Grace']))
+    await act(async () => pending[1](['Ada']))
+
+    expect(screen.getByText('Ada, Grace')).toBeInTheDocument()
   })
 })

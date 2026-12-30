@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 type Loaded<T> = { load: () => Promise<T> } & ({ ok: true; data: T } | { ok: false; error: unknown })
 
@@ -11,29 +11,39 @@ type Loaded<T> = { load: () => Promise<T> } & ({ ok: true; data: T } | { ok: fal
 export function useLoad<T>(load: () => Promise<T>) {
   const [state, setState] = useState<Loaded<T>>()
   const [tries, setTries] = useState(0)
+  // The `load` the page shows now, and which of its loads started last. Only that one's result is kept, so a
+  // refresh that finishes after the user moved to another day (or after a newer refresh) can't overwrite it.
+  const latest = useRef({ load, run: 0 })
 
-  useEffect(() => {
-    let cancelled = false
-    load().then(
+  const start = useCallback((from: () => Promise<T>) => {
+    const run = ++latest.current.run
+    const isLatest = () => latest.current.load === from && latest.current.run === run
+    return from().then(
       (data) => {
-        if (!cancelled) setState({ load, ok: true, data })
+        if (isLatest()) setState({ load: from, ok: true, data })
       },
       (error: unknown) => {
-        if (!cancelled) setState({ load, ok: false, error })
+        if (isLatest()) setState({ load: from, ok: false, error })
       },
     )
+  }, [])
+
+  useEffect(() => {
+    const tracker = latest.current
+    tracker.load = load
+    void start(load)
     return () => {
-      cancelled = true
+      // Results of this `load` that arrive later are no longer wanted.
+      tracker.run++
     }
-  }, [load, tries])
+  }, [load, tries, start])
 
   const reload = useCallback(async () => {
-    try {
-      setState({ load, ok: true, data: await load() })
-    } catch (error) {
-      setState({ load, ok: false, error })
-    }
-  }, [load])
+    // A refresh asked for by a page still showing an earlier day (e.g. a delete that finished after the day
+    // changed) is skipped: the new day is already loading.
+    if (latest.current.load !== load) return
+    await start(load)
+  }, [load, start])
 
   const retry = useCallback(() => {
     setState(undefined)
