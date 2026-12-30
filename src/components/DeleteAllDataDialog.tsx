@@ -34,8 +34,8 @@ export default function DeleteAllDataDialog({ open, onCancel, onConfirm }: Delet
       <DialogTitle id="delete-all-data-title">Delete all data?</DialogTitle>
       <DialogContent>
         <DialogContentText id="delete-all-data-description">
-          This permanently deletes all of your weights, foods, recipes, profile, and settings from this device. It can&apos;t
-          be undone.
+          This permanently deletes all of your weights, foods, recipes, logged food, exercises, profile, and settings from
+          this device. It can&apos;t be undone.
         </DialogContentText>
       </DialogContent>
       <DialogActions>

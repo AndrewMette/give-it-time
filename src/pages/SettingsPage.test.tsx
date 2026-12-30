@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { exportBackup } from '../db/backup'
+import { listExerciseLogEntries, saveExerciseLogEntry } from '../db/exerciseLog'
+import { listFoodLogEntries, saveFoodLogEntry } from '../db/foodLog'
 import { listFoods, saveFood } from '../db/foods'
 import { loadProfile, saveProfile } from '../db/profile'
 import { defaultSettings, loadSettings, saveSettings } from '../db/settings'
@@ -145,6 +147,9 @@ describe('SettingsPage', () => {
 
       await user.click(await screen.findByRole('button', { name: 'Delete all data' }))
       const dialog = screen.getByRole('dialog', { name: 'Delete all data?' })
+      expect(dialog).toHaveTextContent(
+        'This permanently deletes all of your weights, foods, recipes, logged food, exercises, profile, and settings from this device.',
+      )
       await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
 
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -153,9 +158,11 @@ describe('SettingsPage', () => {
       expect(await loadSettings()).toEqual({ ...defaultSettings, weightUnit: 'kg' })
     })
 
-    it('erases weights, foods, the profile and settings once confirmed', async () => {
+    it('erases weights, foods, logged food, exercises, the profile and settings once confirmed', async () => {
       const user = userEvent.setup()
       await saveProfile({ heightCm: 165, birthDate: '1985-01-02', sex: 'male' })
+      await saveFoodLogEntry({ id: 'f1', date: todayIso(), name: 'Latte', loggedAt: 1, calories: 190, proteinG: 12, carbsG: 0, fatG: 0, fiberG: 0 })
+      await saveExerciseLogEntry({ id: 'e1', date: todayIso(), activity: 'other', label: 'Tennis', minutes: 0, caloriesBurned: 410, loggedAt: 1 })
       renderAppAt('/settings')
       expect(await screen.findByRole('spinbutton', { name: 'Feet' })).toHaveValue(5)
       expect(await screen.findByRole('radio', { name: 'Kilograms (kg)' })).toBeChecked()
@@ -170,6 +177,8 @@ describe('SettingsPage', () => {
       expect(screen.getByRole('radio', { name: 'Pounds (lb)' })).toBeChecked()
       expect(await listWeightEntries()).toEqual([])
       expect(await listFoods()).toEqual([])
+      expect(await listFoodLogEntries(todayIso())).toEqual([])
+      expect(await listExerciseLogEntries(todayIso())).toEqual([])
       expect(await loadSettings()).toEqual(defaultSettings)
       expect(await loadProfile()).toBeUndefined()
       expect(await screen.findByRole('spinbutton', { name: 'Feet' })).toHaveValue(null)

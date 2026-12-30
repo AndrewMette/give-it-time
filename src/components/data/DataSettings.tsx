@@ -69,7 +69,7 @@ export default function DataSettings({ onDataReplaced }: DataSettingsProps) {
         <ImportDataButton onBackup={async (backup) => setPendingImport(backup)}>Import data</ImportDataButton>
       </Stack>
       <Typography color="text.secondary" sx={{ pt: 2 }}>
-        Deleting removes all weights, foods, recipes, your profile, and settings.
+        Deleting removes all weights, foods, recipes, logged food, exercises, your profile, and settings.
       </Typography>
       <Button color="error" variant="outlined" onClick={() => setConfirmDeleteOpen(true)}>
         Delete all data
