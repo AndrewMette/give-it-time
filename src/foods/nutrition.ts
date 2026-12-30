@@ -3,7 +3,7 @@ import type { MacroDefinition } from './macros'
 
 export type FoodsById = ReadonlyMap<string, Food>
 
-const nutrientKeys = ['calories', 'proteinG', 'carbsG', 'fatG', 'fiberG'] as const satisfies readonly (keyof Nutrients)[]
+export const nutrientKeys = ['calories', 'proteinG', 'carbsG', 'fatG', 'fiberG'] as const satisfies readonly (keyof Nutrients)[]
 
 function mapNutrients(value: (key: keyof Nutrients) => number): Nutrients {
   return Object.fromEntries(nutrientKeys.map((key) => [key, value(key)])) as unknown as Nutrients

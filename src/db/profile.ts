@@ -1,6 +1,6 @@
 import { getDb, type Profile } from './db'
 
-const PROFILE_KEY = 'me'
+export const PROFILE_KEY = 'me'
 
 /** The user's profile, or undefined if they haven't entered it yet. */
 export async function loadProfile(): Promise<Profile | undefined> {

@@ -1,6 +1,13 @@
 import type { StoreNames } from 'idb'
-import { isIsoDate } from '../dates'
-import { DB_VERSION, getDb, type GiveItTimeDB } from './db'
+import { MAX_AGE_YEARS, MAX_HEIGHT_CM, MIN_HEIGHT_CM } from '../components/profile/profileValues'
+import { addDays, isIsoDate, todayIso } from '../dates'
+import { activities } from '../exercises/activities'
+import { macroDefinitions } from '../foods/macros'
+import { nutrientKeys } from '../foods/nutrition'
+import type { DistanceUnit, WeightUnit } from '../units'
+import { DB_VERSION, getDb, type Food, type GiveItTimeDB, type IsoDate, type Settings, type Sex, type TrendChart, type TrendRange } from './db'
+import { PROFILE_KEY } from './profile'
+import { SETTINGS_KEY } from './settings'
 
 type StoreName = StoreNames<GiveItTimeDB>
 
@@ -28,6 +35,11 @@ export interface Backup {
 /** A backup that can't be imported, with a message to show the user. */
 export class BackupError extends Error {}
 
+const damaged = () => new BackupError('This backup is damaged and can’t be imported.')
+
+/** The `DB_VERSION` when export was added; no backup can be older. */
+const FIRST_BACKUP_VERSION = 8
+
 /** Reads every record from every store. */
 export async function exportBackup(now = new Date()): Promise<Backup> {
   const db = await getDb()
@@ -49,29 +61,132 @@ export function backupFileName(date: string): string {
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
-const hasId = (value: Record<string, unknown>) => typeof value.id === 'string' && value.id !== ''
-const hasDate = (value: Record<string, unknown>) => typeof value.date === 'string' && isIsoDate(value.date)
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+const isPositive = (value: unknown) => isNumber(value) && value > 0
+const isNonNegative = (value: unknown) => isNumber(value) && value >= 0
+const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
+const isDate = (value: unknown): value is IsoDate => typeof value === 'string' && isIsoDate(value)
+/** An optional field: absent, or passing `check`. */
+const optional = (value: unknown, check: (value: unknown) => boolean) => value === undefined || check(value)
+const hasNutrients = (value: Record<string, unknown>) => nutrientKeys.every((key) => isNonNegative(value[key]))
 
-/**
- * A light check of each store's records: enough that the app's lists, indexes and single-record lookups
- * work, without re-validating every field a form would.
- */
-const validators: Record<(typeof backupStores)[number], (record: BackupRecord) => boolean> = {
-  weightEntries: ({ value }) => isObject(value) && hasId(value) && hasDate(value) && typeof value.weightKg === 'number' && value.weightKg > 0,
-  foods: ({ value }) => isObject(value) && hasId(value) && typeof value.name === 'string' && (value.kind === 'basic' || value.kind === 'recipe'),
-  foodLog: ({ value }) => isObject(value) && hasId(value) && hasDate(value) && typeof value.calories === 'number',
-  exerciseLog: ({ value }) => isObject(value) && hasId(value) && hasDate(value) && typeof value.caloriesBurned === 'number',
-  profile: ({ key, value }) => typeof key === 'string' && isObject(value) && typeof value.heightCm === 'number' && hasBirthDate(value),
-  settings: ({ key, value }) => typeof key === 'string' && isObject(value),
+// Every allowed value of the stored string unions, as records so the compiler flags a value added to the type but not here.
+const weightUnits: Record<WeightUnit, true> = { lb: true, kg: true }
+const distanceUnits: Record<DistanceUnit, true> = { mi: true, km: true }
+const trendCharts: Record<TrendChart, true> = { weight: true, netCalories: true, proteinG: true, carbsG: true, fatG: true, fiberG: true }
+const trendRanges: Record<TrendRange, true> = { '1m': true, '3m': true, '6m': true, '1y': true }
+const sexes: Record<Sex, true> = { female: true, male: true }
+const macros = new Set<unknown>(macroDefinitions.map(({ key }) => key))
+const oneOf = (allowed: Record<string, true>) => (value: unknown) => typeof value === 'string' && Object.hasOwn(allowed, value)
+
+/** The checks each setting must pass. A setting that fails (or isn't known) is dropped, so it takes its default. */
+const settingChecks: Record<keyof Settings, (value: unknown) => boolean> = {
+  weightUnit: oneOf(weightUnits),
+  distanceUnit: oneOf(distanceUnits),
+  untrackedMacros: (value) => Array.isArray(value) && value.every((macro) => macros.has(macro)),
+  showAddedWeight: (value) => typeof value === 'boolean',
+  trendChart: oneOf(trendCharts),
+  trendRange: oneOf(trendRanges),
 }
 
-function hasBirthDate(value: Record<string, unknown>) {
-  return typeof value.birthDate === 'string' && isIsoDate(value.birthDate)
+function isBasicFood(value: Record<string, unknown>) {
+  return isPositive(value.servingAmount) && typeof value.servingUnit === 'string' && hasNutrients(value)
+}
+
+function isRecipe(value: Record<string, unknown>) {
+  return (
+    isPositive(value.servings) &&
+    Array.isArray(value.ingredients) &&
+    value.ingredients.every((ingredient: unknown) => isObject(ingredient) && isText(ingredient.foodId) && isPositive(ingredient.amount))
+  )
+}
+
+function isExercise(value: Record<string, unknown>) {
+  const activity = activities.find(({ id }) => id === value.activity)
+  if (!activity) return false
+  // Minutes are needed to calculate calories; only "other" may have none.
+  const custom = activity.kind === 'custom'
+  if (custom ? !isText(value.label) || !isNonNegative(value.minutes) : !isPositive(value.minutes)) return false
+  return (
+    isNonNegative(value.caloriesBurned) &&
+    isNumber(value.loggedAt) &&
+    optional(value.variant, (variant) => typeof variant === 'string') &&
+    optional(value.distanceKm, isPositive) &&
+    optional(value.addedWeightKg, isPositive) &&
+    optional(value.elevationGainM, isNonNegative) &&
+    optional(value.climbingCalories, isNonNegative) &&
+    optional(value.met, isPositive) &&
+    optional(value.compendiumCode, (code) => typeof code === 'string') &&
+    optional(value.weightKg, isPositive)
+  )
+}
+
+function isProfile(value: Record<string, unknown>) {
+  const today = todayIso()
+  return (
+    isNumber(value.heightCm) &&
+    value.heightCm >= MIN_HEIGHT_CM &&
+    value.heightCm <= MAX_HEIGHT_CM &&
+    isDate(value.birthDate) &&
+    value.birthDate <= today &&
+    value.birthDate >= addDays(today, -Math.round(MAX_AGE_YEARS * 365.25)) &&
+    oneOf(sexes)(value.sex)
+  )
+}
+
+/**
+ * Checks each store's records field by field, with the same limits the forms use, so nothing imported can
+ * break a page or show up as NaN. Returns the record to import, or undefined if it's damaged.
+ */
+const validators: Record<(typeof backupStores)[number], (record: BackupRecord) => BackupRecord | undefined> = {
+  weightEntries: (record) => {
+    const { value } = record
+    // The id is the date, which keeps one weight per day.
+    return isObject(value) && isDate(value.date) && value.id === value.date && isPositive(value.weightKg) ? record : undefined
+  },
+  foods: (record) => {
+    const { value } = record
+    if (!isObject(value) || !isText(value.id) || !isText(value.name)) return undefined
+    return (value.kind === 'basic' && isBasicFood(value)) || (value.kind === 'recipe' && isRecipe(value)) ? record : undefined
+  },
+  foodLog: (record) => {
+    const { value } = record
+    const valid =
+      isObject(value) &&
+      isText(value.id) &&
+      isDate(value.date) &&
+      isText(value.name) &&
+      hasNutrients(value) &&
+      isNumber(value.loggedAt) &&
+      optional(value.foodId, isText) &&
+      optional(value.amount, isPositive) &&
+      optional(value.unit, (unit) => typeof unit === 'string')
+    return valid ? record : undefined
+  },
+  exerciseLog: (record) => {
+    const { value } = record
+    return isObject(value) && isText(value.id) && isDate(value.date) && isExercise(value) ? record : undefined
+  },
+  profile: (record) => (record.key === PROFILE_KEY && isObject(record.value) && isProfile(record.value) ? record : undefined),
+  settings: ({ key, value }) => {
+    if (key !== SETTINGS_KEY || !isObject(value)) return undefined
+    const kept = Object.entries(settingChecks).filter(([name, check]) => name in value && check(value[name]))
+    return { key, value: Object.fromEntries(kept.map(([name]) => [name, value[name]])) }
+  },
+}
+
+/** Whether every recipe's ingredients are foods in the backup (the app never lets a food used by a recipe be deleted). */
+function ingredientsExist(foods: BackupRecord[]): boolean {
+  const ids = new Set(foods.map(({ value }) => (value as Food).id))
+  return foods.every(({ value }) => {
+    const food = value as Food
+    return food.kind === 'basic' || food.ingredients.every((ingredient) => ids.has(ingredient.foodId))
+  })
 }
 
 /**
  * Brings records from an older `dbVersion` up to the current shape, like `upgrade` in db.ts does for
- * stored data. Backups started at version 8, so there's nothing to do yet. When DB_VERSION is bumped
+ * stored data. Backups started at FIRST_BACKUP_VERSION, so there's nothing to do yet. When DB_VERSION is bumped
  * with a change to existing records, add the same change here for older backups.
  */
 function migrate(backup: Backup): Backup {
@@ -86,29 +201,40 @@ export function parseBackup(text: string): Backup {
   } catch {
     throw new BackupError('This file isn’t a Give It Time backup.')
   }
-  if (!isObject(data) || data.format !== BACKUP_FORMAT || !isObject(data.stores) || typeof data.exportedAt !== 'string') {
+  if (!isObject(data) || data.format !== BACKUP_FORMAT || !isObject(data.stores)) {
     throw new BackupError('This file isn’t a Give It Time backup.')
   }
-  if (typeof data.dbVersion !== 'number' || !Number.isInteger(data.dbVersion) || data.dbVersion < 1) {
-    throw new BackupError('This backup is damaged and can’t be imported.')
+  if (
+    typeof data.exportedAt !== 'string' ||
+    Number.isNaN(Date.parse(data.exportedAt)) ||
+    typeof data.dbVersion !== 'number' ||
+    !Number.isInteger(data.dbVersion) ||
+    data.dbVersion < FIRST_BACKUP_VERSION
+  ) {
+    throw damaged()
   }
   if (data.dbVersion > DB_VERSION) {
     throw new BackupError('This backup is from a newer version of the app. Update the app, then try again.')
   }
   const stores = data.stores
   if (Object.keys(stores).some((name) => !(backupStores as readonly string[]).includes(name))) {
-    throw new BackupError('This backup is damaged and can’t be imported.')
+    throw damaged()
   }
   const checked = Object.fromEntries(
     backupStores.map((name) => {
-      const records = stores[name] ?? []
-      const valid =
-        Array.isArray(records) &&
-        records.every((record: unknown) => isObject(record) && 'key' in record && validators[name](record as unknown as BackupRecord))
-      if (!valid) throw new BackupError('This backup is damaged and can’t be imported.')
-      return [name, records as BackupRecord[]]
+      const records: unknown = stores[name] ?? []
+      if (!Array.isArray(records)) throw damaged()
+      return [
+        name,
+        records.map((record: unknown) => {
+          const checked = isObject(record) && 'key' in record ? validators[name](record as unknown as BackupRecord) : undefined
+          if (!checked) throw damaged()
+          return checked
+        }),
+      ]
     }),
   ) as Backup['stores']
+  if (!ingredientsExist(checked.foods)) throw damaged()
   return migrate({ format: BACKUP_FORMAT, dbVersion: data.dbVersion, exportedAt: data.exportedAt, stores: checked })
 }
 

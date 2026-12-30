@@ -1,6 +1,6 @@
 import { getDb, type Settings } from './db'
 
-const SETTINGS_KEY = 'app'
+export const SETTINGS_KEY = 'app'
 
 export const defaultSettings: Settings = {
   weightUnit: 'lb',

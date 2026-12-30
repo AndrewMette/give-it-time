@@ -13,7 +13,7 @@ export interface ProfileValues {
 
 export const MIN_HEIGHT_CM = 50
 export const MAX_HEIGHT_CM = 272
-const MAX_AGE_YEARS = 120
+export const MAX_AGE_YEARS = 120
 
 export function initialProfileValues(profile?: Profile): ProfileValues {
   if (!profile) return { feet: '', inches: '', cm: '', birthDate: '', sex: '' }
