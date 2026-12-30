@@ -5,9 +5,9 @@ import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import { useState, type FormEvent } from 'react'
 import type { IsoDate, WeightEntry } from '../../db/db'
-import DateStepper from '../DateStepper'
+import { useLogDate } from '../../logDate'
+import DayPicker from '../DayPicker'
 import { useSave } from '../useSave'
-import { todayIso } from '../../dates'
 import { formatWeight, toKg, type WeightUnit } from '../../units'
 
 interface WeightEntryFormProps {
@@ -18,7 +18,8 @@ interface WeightEntryFormProps {
 }
 
 export default function WeightEntryForm({ weightUnit, existingEntries, onSave }: WeightEntryFormProps) {
-  const [date, setDate] = useState<IsoDate>(todayIso)
+  // The day comes from `?date`, like Calories and Exercises, so switching between those tabs keeps it.
+  const { date } = useLogDate()
   const [weight, setWeight] = useState('')
   const { saving, error: saveError, save } = useSave()
 
@@ -34,9 +35,8 @@ export default function WeightEntryForm({ weightUnit, existingEntries, onSave }:
 
   return (
     <Stack component="form" spacing={2} onSubmit={handleSubmit} noValidate>
-      <DateStepper
-        value={date}
-        onChange={setDate}
+      <DayPicker
+        path="/weight"
         note={existing && `Replaces ${formatWeight(existing.weightKg, weightUnit)} already recorded for this day`}
       />
       <TextField

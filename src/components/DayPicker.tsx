@@ -6,10 +6,12 @@ import DateStepper from './DateStepper'
 interface DayPickerProps {
   /** The page whose `?date` this controls, e.g. "/" or "/exercises". */
   path: string
+  /** Extra helper text under the date, e.g. that saving replaces an entry. */
+  note?: string
 }
 
 /** A `DateStepper` for a dated page's `?date`. */
-export default function DayPicker({ path }: DayPickerProps) {
+export default function DayPicker({ path, note }: DayPickerProps) {
   const { date } = useLogDate()
   const navigate = useNavigate()
 
@@ -18,5 +20,5 @@ export default function DayPicker({ path }: DayPickerProps) {
     navigate(datedPath(path, value), { replace: true })
   }
 
-  return <DateStepper value={date} onChange={goToDate} />
+  return <DateStepper value={date} onChange={goToDate} note={note} />
 }

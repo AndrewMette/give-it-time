@@ -39,7 +39,7 @@ describe('AppLayout', () => {
     expect(labels).toEqual(['Calories', 'Exercises', 'Weight', 'Trends', 'Foods', 'Settings'])
   })
 
-  it('keeps the day when switching between Calories and Exercises', async () => {
+  it('keeps the day when switching between Calories, Exercises and Weight', async () => {
     const user = userEvent.setup()
     const lastWeek = addDays(todayIso(), -7)
     const { router } = renderAppAt(`/?date=${lastWeek}`)
@@ -48,9 +48,22 @@ describe('AppLayout', () => {
     expect(router.state.location.pathname).toBe('/exercises')
     expect(await screen.findByLabelText('Date')).toHaveValue(lastWeek)
 
+    await user.click(screen.getByRole('link', { name: 'Weight' }))
+    expect(router.state.location.pathname).toBe('/weight')
+    expect(await screen.findByLabelText('Date')).toHaveValue(lastWeek)
+
+    // A day picked on Weight carries over too.
+    await user.click(screen.getByRole('button', { name: 'Previous day' }))
+    expect(screen.getByLabelText('Date')).toHaveValue(addDays(lastWeek, -1))
+
     await user.click(screen.getByRole('link', { name: 'Calories' }))
     expect(router.state.location.pathname).toBe('/')
-    expect(await screen.findByLabelText('Date')).toHaveValue(lastWeek)
+    expect(await screen.findByLabelText('Date')).toHaveValue(addDays(lastWeek, -1))
+
+    await user.click(screen.getByRole('link', { name: 'Weight' }))
+    await user.click(screen.getByRole('link', { name: 'Calories' }))
+    expect(router.state.location.pathname).toBe('/')
+    expect(await screen.findByLabelText('Date')).toHaveValue(addDays(lastWeek, -1))
   })
 
   it('keeps the day from Log food, but not from other tabs', async () => {
@@ -59,8 +72,8 @@ describe('AppLayout', () => {
     const { router } = renderAppAt(`/log-food?date=${yesterday}`)
 
     expect(await screen.findByRole('link', { name: 'Exercises' })).toHaveAttribute('href', `/exercises?date=${yesterday}`)
-    await user.click(screen.getByRole('link', { name: 'Weight' }))
-    await user.click(screen.getByRole('link', { name: 'Exercises' }))
+    await user.click(screen.getByRole('link', { name: 'Trends' }))
+    await user.click(await screen.findByRole('link', { name: 'Exercises' }))
     expect(router.state.location.search).toBe('')
   })
 

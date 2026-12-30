@@ -30,7 +30,7 @@ export interface NavItem {
 export const navItems: NavItem[] = [
   { path: '/', label: 'Calories', icon: <LunchDiningIcon />, childPaths: ['/log-food'], dated: true },
   { path: '/exercises', label: 'Exercises', icon: <FitnessCenterIcon />, dated: true },
-  { path: '/weight', label: 'Weight', icon: <MonitorWeightIcon /> },
+  { path: '/weight', label: 'Weight', icon: <MonitorWeightIcon />, dated: true },
   { path: '/trends', label: 'Trends', icon: <ShowChartIcon /> },
   { path: '/foods', label: 'Foods', icon: <RestaurantIcon /> },
   { path: '/settings', label: 'Settings', icon: <SettingsIcon /> },
