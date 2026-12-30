@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { version } from '../../package.json'
 import { exportBackup } from '../db/backup'
 import { listExerciseLogEntries, saveExerciseLogEntry } from '../db/exerciseLog'
 import { listFoodLogEntries, saveFoodLogEntry } from '../db/foodLog'
@@ -15,6 +16,11 @@ import { resetDb } from '../test/resetDb'
 beforeEach(resetDb)
 
 describe('SettingsPage', () => {
+  it('shows the app’s version', async () => {
+    renderAppAt('/settings')
+    expect(await screen.findByText(`Give It Time ${version}`)).toBeInTheDocument()
+  })
+
   it('defaults the weight unit to pounds', async () => {
     renderAppAt('/settings')
     expect(await screen.findByRole('radio', { name: 'Pounds (lb)' })).toBeChecked()

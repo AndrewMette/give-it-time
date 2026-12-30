@@ -15,6 +15,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
       },
       manifest: {
+        // Identifies the installed app; never change it, or browsers treat it as a different app.
+        id: '/',
         name: 'Give It Time',
         short_name: 'Give It Time',
         description: 'Track weight, calories eaten, and calories burned.',

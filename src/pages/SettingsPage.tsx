@@ -10,6 +10,7 @@ import RadioGroup from '@mui/material/RadioGroup'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
+import { version } from '../../package.json'
 import DataSettings from '../components/data/DataSettings'
 import ProfileSettings from '../components/profile/ProfileSettings'
 import type { Macro } from '../db/db'
@@ -98,6 +99,10 @@ export default function SettingsPage() {
 
       <Divider />
       <DataSettings onDataReplaced={() => setProfileKey((key) => key + 1)} />
+
+      <Typography variant="body2" color="text.secondary" align="center">
+        Give It Time {version}
+      </Typography>
     </Stack>
   )
 }
