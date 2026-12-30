@@ -13,6 +13,7 @@ import FoodEditorPage from './pages/FoodEditorPage'
 import FoodsPage from './pages/FoodsPage'
 import LogFoodPage from './pages/LogFoodPage'
 import NotFoundPage from './pages/NotFoundPage'
+import RouteErrorPage from './pages/RouteErrorPage'
 import SettingsPage from './pages/SettingsPage'
 import WeightPage from './pages/WeightPage'
 
@@ -40,6 +41,7 @@ export const routes: RouteObject[] = [
   {
     path: '/',
     element: <AppLayout />,
+    errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <CaloriesPage /> },
       { path: 'log-food', element: <LogFoodPage /> },

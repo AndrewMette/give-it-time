@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react'
 import { RouterProvider, type DataRouter } from 'react-router'
 import SetupGate from './components/SetupGate'
 import SplashScreen from './components/SplashScreen'
+import UpdatePrompt from './components/UpdatePrompt'
 import ErrorNoticeProvider from './errors/ErrorNoticeProvider'
 import SettingsProvider from './settings/SettingsProvider'
 import { theme } from './theme'
@@ -34,6 +35,7 @@ export default function App({ router, showSplash = true, requireSetup = true }: 
           )}
         </SettingsProvider>
       </ErrorNoticeProvider>
+      <UpdatePrompt />
       {/* Rendered over the app so settings and the first page load while the splash plays. */}
       {splashVisible && <SplashScreen onDone={hideSplash} />}
     </ThemeProvider>

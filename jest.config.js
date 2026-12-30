@@ -22,6 +22,7 @@ export default {
   // react-router and its dependencies ship ESM only, so let swc compile it to CommonJS for Jest.
   transformIgnorePatterns: ['/node_modules/(?!(react-router|@remix-run|cookie-es)/)'],
   moduleNameMapper: {
+    '^virtual:pwa-register/react$': '<rootDir>/src/test/pwaRegisterMock.ts',
     '\\.(css|less|scss)$': 'identity-obj-proxy',
     '\\.(svg|png|jpg|jpeg|gif|webp|woff2?)$': '<rootDir>/src/test/fileMock.ts',
   },
