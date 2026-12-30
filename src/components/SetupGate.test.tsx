@@ -184,8 +184,11 @@ describe('importing a backup instead', () => {
     renderAppAt('/weight', { requireSetup: true })
     await user.type(await screen.findByRole('spinbutton', { name: /Current weight/ }), '200')
     await user.click(screen.getByRole('button', { name: 'Continue' }))
+    // Both steps offer an import, so wait for the profile step: uploading while the weight is still saving would
+    // import on the first step instead.
+    expect(await screen.findByRole('heading', { name: 'About you' })).toBeInTheDocument()
 
-    await user.upload(await screen.findByLabelText('Import a backup'), file)
+    await user.upload(screen.getByLabelText('Import a backup'), file)
 
     // Two setup steps plus an import is a lot for one test, so give it longer when the machine is busy.
     expect(await screen.findByRole('heading', { name: 'Weight' }, { timeout: 5000 })).toBeInTheDocument()

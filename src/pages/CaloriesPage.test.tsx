@@ -48,12 +48,14 @@ const snack: RecipeFood = {
 }
 
 async function entryRow(name: string) {
-  const list = await screen.findByRole('list', { name: 'Foods eaten' })
-  const row = within(list)
-    .getAllByRole('listitem')
-    .find((item) => within(item).queryByText(name, { exact: true }))
-  if (!row) throw new Error(`No row for ${name}`)
-  return row
+  // Waits for the row itself, not just the list, which may already be showing other entries.
+  return waitFor(() => {
+    const row = within(screen.getByRole('list', { name: 'Foods eaten' }))
+      .getAllByRole('listitem')
+      .find((item) => within(item).queryByText(name, { exact: true }))
+    if (!row) throw new Error(`No row for ${name}`)
+    return row
+  })
 }
 
 async function chooseFood(user: ReturnType<typeof userEvent.setup>, name: string) {
@@ -218,6 +220,105 @@ describe('CaloriesPage', () => {
     await saveFood({ ...banana, calories: 999 })
     renderAppAt('/')
     expect(await entryRow('Banana')).toHaveTextContent('105 cal')
+  })
+
+  describe('editing an entry', () => {
+    const loggedBanana = {
+      id: 'e1',
+      date: todayIso(),
+      name: 'Banana',
+      foodId: 'banana',
+      amount: 1,
+      unit: 'each',
+      loggedAt: 1,
+      calories: 105,
+      proteinG: 1.3,
+      carbsG: 27,
+      fatG: 0.4,
+      fiberG: 3.1,
+    }
+
+    it('changes the amount of a saved food, scaling what was logged even if the food changed since', async () => {
+      const user = userEvent.setup()
+      await saveFood({ ...banana, calories: 999 })
+      await saveFoodLogEntry(loggedBanana)
+      await saveFoodLogEntry({ ...loggedBanana, id: 'e2', name: 'Toast', foodId: undefined, amount: undefined, unit: undefined, loggedAt: 2 })
+      const { router } = renderAppAt('/')
+
+      await user.click(within(await entryRow('Banana')).getByRole('link', { name: /^Banana/ }))
+      expect(await screen.findByRole('heading', { name: 'Edit food' })).toBeInTheDocument()
+      expect(screen.getByRole('combobox', { name: 'Food' })).toHaveValue('Banana')
+      expect(screen.getByText('Logged as 1 each')).toBeInTheDocument()
+      const amount = screen.getByRole('spinbutton', { name: 'Amount' })
+      expect(amount).toHaveValue(1)
+      await user.clear(amount)
+      await user.type(amount, '2')
+      expect(screen.getByText('210 cal · 2.6 g protein · 54 g carbs · 0.8 g fat · 6.2 g fiber')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+      expect(await entryRow('Banana')).toHaveTextContent('2 each · 210 cal')
+      const entries = await listFoodLogEntries(todayIso())
+      // Still one entry, in the same place in the list.
+      expect(entries.map((entry) => entry.name)).toEqual(['Banana', 'Toast'])
+      expect(entries[0]).toMatchObject({ id: 'e1', foodId: 'banana', amount: 2, unit: 'each', loggedAt: 1 })
+      expect(entries[0].calories).toBeCloseTo(210)
+    })
+
+    it('switches to a different food, using its nutrition', async () => {
+      const user = userEvent.setup()
+      await saveFood(banana)
+      await saveFood(peanutButter)
+      await saveFoodLogEntry(loggedBanana)
+      renderAppAt('/')
+
+      await user.click(within(await entryRow('Banana')).getByRole('link', { name: /^Banana/ }))
+      const food = await screen.findByRole('combobox', { name: 'Food' })
+      await user.clear(food)
+      await chooseFood(user, 'Peanut butter')
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+
+      expect(await entryRow('Peanut butter')).toHaveTextContent('2 tbsp · 190 cal')
+      expect(await listFoodLogEntries(todayIso())).toEqual([expect.objectContaining({ id: 'e1', foodId: 'pb', amount: 2 })])
+    })
+
+    it('edits a one-off item, keeping macros that aren’t tracked', async () => {
+      const user = userEvent.setup()
+      await saveSettings({ ...defaultSettings, untrackedMacros: ['fiberG'] })
+      await saveFoodLogEntry({ id: 'e1', date: todayIso(), name: 'Latte', loggedAt: 1, calories: 190, proteinG: 12, carbsG: 0, fatG: 0, fiberG: 4 })
+      renderAppAt('/')
+
+      await user.click(within(await entryRow('Latte')).getByRole('link', { name: /^Latte/ }))
+      const calories = await screen.findByRole('spinbutton', { name: 'Calories' })
+      expect(calories).toHaveValue(190)
+      expect(screen.getByRole('spinbutton', { name: /Protein/ })).toHaveValue(12)
+      await user.clear(calories)
+      await user.type(calories, '240')
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+
+      expect(await entryRow('Latte')).toHaveTextContent('240 cal')
+      expect(await listFoodLogEntries(todayIso())).toEqual([expect.objectContaining({ id: 'e1', calories: 240, proteinG: 12, fiberG: 4 })])
+    })
+
+    it('stays on the entry’s day and leaves it unchanged on Cancel', async () => {
+      const user = userEvent.setup()
+      const yesterday = addDays(todayIso(), -1)
+      await saveFoodLogEntry({ ...loggedBanana, date: yesterday })
+      const { router } = renderAppAt(`/?date=${yesterday}`)
+
+      await user.click(within(await entryRow('Banana')).getByRole('link', { name: /^Banana/ }))
+      expect(await screen.findByText(formatIsoDate(yesterday))).toBeInTheDocument()
+      await user.click(screen.getByRole('link', { name: 'Cancel' }))
+
+      await waitFor(() => expect(router.state.location.search).toBe(`?date=${yesterday}`))
+      expect(await entryRow('Banana')).toHaveTextContent('1 each · 105 cal')
+    })
+
+    it('says so when the entry no longer exists', async () => {
+      renderAppAt('/log-food?entry=gone')
+      expect(await screen.findByText('This entry was deleted.')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Back to Calories' })).toBeInTheDocument()
+    })
   })
 
   it('deletes an entry and can undo it', async () => {

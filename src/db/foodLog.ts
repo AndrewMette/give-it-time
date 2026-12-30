@@ -5,6 +5,12 @@ export async function saveFoodLogEntry(entry: FoodLogEntry): Promise<void> {
   await db.put('foodLog', entry)
 }
 
+/** One entry, or undefined if there's no such entry (e.g. it was deleted). */
+export async function getFoodLogEntry(id: string): Promise<FoodLogEntry | undefined> {
+  const db = await getDb()
+  return db.get('foodLog', id)
+}
+
 export async function deleteFoodLogEntry(id: string): Promise<void> {
   const db = await getDb()
   await db.delete('foodLog', id)

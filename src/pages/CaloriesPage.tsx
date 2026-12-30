@@ -6,6 +6,7 @@ import CardContent from '@mui/material/CardContent'
 import IconButton from '@mui/material/IconButton'
 import List from '@mui/material/List'
 import ListItem from '@mui/material/ListItem'
+import ListItemButton from '@mui/material/ListItemButton'
 import ListItemText from '@mui/material/ListItemText'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
@@ -18,7 +19,7 @@ import { useLoad } from '../components/useLoad'
 import type { FoodLogEntry, IsoDate } from '../db/db'
 import { listExerciseLogEntries } from '../db/exerciseLog'
 import { deleteFoodLogEntry, listFoodLogEntries, saveFoodLogEntry } from '../db/foodLog'
-import { datedPath, useLogDate } from '../logDate'
+import { datedPath, editFoodPath, useLogDate } from '../logDate'
 import { useAttempt } from '../errors/ErrorNoticeContext'
 import { trackedMacros, type MacroDefinition } from '../foods/macros'
 import { addNutrients, formatAmount, formatCalories, formatMacros, noNutrients } from '../foods/nutrition'
@@ -124,14 +125,17 @@ export default function CaloriesPage() {
               <ListItem
                 key={entry.id}
                 divider
-                disableGutters
+                disablePadding
                 secondaryAction={
                   <IconButton edge="end" aria-label={`Delete ${entry.name}`} onClick={() => handleDelete(entry)}>
                     <DeleteIcon />
                   </IconButton>
                 }
               >
-                <ListItemText primary={entry.name} secondary={describeEntry(entry, macros)} />
+                {/* Tapping an entry opens it for editing. */}
+                <ListItemButton component={Link} to={editFoodPath(entry)} sx={{ px: 0 }}>
+                  <ListItemText primary={entry.name} secondary={describeEntry(entry, macros)} />
+                </ListItemButton>
               </ListItem>
             ))}
           </List>

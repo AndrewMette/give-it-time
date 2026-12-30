@@ -7,12 +7,13 @@ import IconButton from '@mui/material/IconButton'
 import InputAdornment from '@mui/material/InputAdornment'
 import List from '@mui/material/List'
 import ListItem from '@mui/material/ListItem'
+import ListItemButton from '@mui/material/ListItemButton'
 import ListItemText from '@mui/material/ListItemText'
 import MenuItem from '@mui/material/MenuItem'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import AppSnackbar from '../components/AppSnackbar'
 import DayPicker from '../components/DayPicker'
@@ -49,6 +50,8 @@ import {
   formatSpeed,
   formatWeight,
   fromKg,
+  fromKm,
+  fromMeters,
   toKg,
   toKm,
   toMeters,
@@ -70,9 +73,22 @@ async function loadDay(date: IsoDate): Promise<DayData> {
 /** Above this share of body weight, carrying a load costs more than counting it as extra body weight estimates. */
 const ADDED_WEIGHT_ACCURATE_UP_TO = 0.3
 
+// Stored values as they're shown in the form's fields, rounded the way they're displayed.
+const distanceText = (km: number, unit: DistanceUnit) => String(Math.round(fromKm(km, unit) * 100) / 100)
+const elevationText = (meters: number, unit: DistanceUnit) => String(Math.round(fromMeters(meters, unit)))
+const addedWeightText = (kg: number, unit: WeightUnit) => String(Math.round(fromKg(kg, unit) * 10) / 10)
+
+/**
+ * The stored value for a field of an entry being edited: the entry's own value while the field still shows it
+ * (so saving other changes doesn't nudge it by rounding), otherwise `parsed` from what was typed.
+ */
+function keptOrParsed(text: string, original: number | undefined, toText: (value: number) => string, parsed: number | undefined) {
+  return original !== undefined && text === toText(original) ? original : parsed
+}
+
 /** A weight carried, to at most one decimal place, e.g. "20 lb". */
 function formatAddedWeight(kg: number, unit: WeightUnit): string {
-  return `${Math.round(fromKg(kg, unit) * 10) / 10} ${unit}`
+  return `${addedWeightText(kg, unit)} ${unit}`
 }
 
 function formatMinutes(minutes: number): string {
@@ -121,12 +137,44 @@ export default function ExercisesPage() {
   // Kept separate from `undoOpen` so the bar's message stays put while it animates closed.
   const [lastDeleted, setLastDeleted] = useState<ExerciseLogEntry | null>(null)
   const [undoOpen, setUndoOpen] = useState(false)
+  // The entry loaded into the form for editing (tap a row); the form adds a new entry when null.
+  const [editing, setEditing] = useState<ExerciseLogEntry | null>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+
+  function clearForm() {
+    setMinutes('')
+    setDistance('')
+    setElevation('')
+    setLabel('')
+    setCalories('')
+  }
+
+  function stopEditing() {
+    setEditing(null)
+    clearForm()
+  }
+
+  // An entry belongs to its day, so moving to another day stops editing it.
+  if (editing && editing.date !== date) stopEditing()
+
+  function startEditing(entry: ExerciseLogEntry) {
+    setEditing(entry)
+    setActivityId(entry.activity)
+    setVariantId(entry.variant)
+    setMinutes(entry.minutes > 0 ? String(entry.minutes) : '')
+    setDistance(entry.distanceKm !== undefined ? distanceText(entry.distanceKm, distanceUnit) : '')
+    setElevation(entry.elevationGainM !== undefined ? elevationText(entry.elevationGainM, distanceUnit) : '')
+    setAddedWeight(entry.addedWeightKg !== undefined ? addedWeightText(entry.addedWeightKg, weightUnit) : '')
+    setLabel(entry.label ?? '')
+    setCalories(entry.activity === 'other' ? String(entry.caloriesBurned) : '')
+    formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }
 
   useEffect(() => {
     let cancelled = false
     latestAddedWeightKg().then(
       (kg) => {
-        if (!cancelled && kg !== undefined) setAddedWeight((current) => current || String(Math.round(fromKg(kg, weightUnit) * 10) / 10))
+        if (!cancelled && kg !== undefined) setAddedWeight((current) => current || addedWeightText(kg, weightUnit))
       },
       // Only a prefill: if it can't be read, the field just starts blank.
       () => {},
@@ -143,15 +191,25 @@ export default function ExercisesPage() {
   // Minutes are required to calculate calories; for "other" they're optional (blank or 0 = none).
   const minutesValid = minutes.trim() === '' ? isCustom : isCustom ? minutesValue >= 0 : minutesValue > 0
   // Distance is optional (blank = unknown), and only asked for distance-based activities.
-  const distanceKm = activity.kind === 'speed' && distance.trim() !== '' ? toKm(Number(distance), distanceUnit) : undefined
+  const distanceKm =
+    activity.kind === 'speed' && distance.trim() !== ''
+      ? keptOrParsed(distance, editing?.distanceKm, (km) => distanceText(km, distanceUnit), toKm(Number(distance), distanceUnit))
+      : undefined
   const distanceValid = distanceKm === undefined || distanceKm > 0
   // Elevation gain is optional too; 0 is allowed (a flat route).
   const elevationGainM =
-    activity.kind === 'speed' && elevation.trim() !== '' ? toMeters(Number(elevation), distanceUnit) : undefined
+    activity.kind === 'speed' && elevation.trim() !== ''
+      ? keptOrParsed(elevation, editing?.elevationGainM, (m) => elevationText(m, distanceUnit), toMeters(Number(elevation), distanceUnit))
+      : undefined
   const elevationValid = elevationGainM === undefined || elevationGainM >= 0
-  // Weight carried is optional (blank or 0 = none), and only offered when turned on in Settings.
-  const asksAddedWeight = showAddedWeight && activity.kind === 'speed' && activity.carriesLoad
-  const addedWeightValue = asksAddedWeight && addedWeight.trim() !== '' ? toKg(Number(addedWeight), weightUnit) : undefined
+  // Weight carried is optional (blank or 0 = none), and only offered when turned on in Settings (or when editing an
+  // entry that has one, so saving doesn't drop it).
+  const asksAddedWeight =
+    (showAddedWeight || editing?.addedWeightKg !== undefined) && activity.kind === 'speed' && activity.carriesLoad
+  const addedWeightValue =
+    asksAddedWeight && addedWeight.trim() !== ''
+      ? keptOrParsed(addedWeight, editing?.addedWeightKg, (kg) => addedWeightText(kg, weightUnit), toKg(Number(addedWeight), weightUnit))
+      : undefined
   const addedWeightValid = addedWeightValue === undefined || addedWeightValue >= 0
   const addedKg = addedWeightValue && addedWeightValue > 0 ? addedWeightValue : undefined
   const caloriesValid = calories.trim() !== '' && Number(calories) >= 0
@@ -178,7 +236,14 @@ export default function ExercisesPage() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!isValid) return
-    const base = { id: crypto.randomUUID(), date, activity: activity.id, minutes: minutesValue || 0, loggedAt: Date.now() }
+    // An edited entry keeps its id and its place in the day's list; its calories are worked out again.
+    const base = {
+      id: editing?.id ?? crypto.randomUUID(),
+      date,
+      activity: activity.id,
+      minutes: minutesValue || 0,
+      loggedAt: editing?.loggedAt ?? Date.now(),
+    }
     let entry: ExerciseLogEntry
     if (metSource && weight) {
       entry = {
@@ -196,16 +261,13 @@ export default function ExercisesPage() {
       entry = { ...base, label: label.trim(), caloriesBurned: Number(calories) }
     }
     if (!(await save(() => saveExerciseLogEntry(entry)))) return
-    setMinutes('')
-    setDistance('')
-    setElevation('')
-    setLabel('')
-    setCalories('')
+    stopEditing()
     await reload()
   }
 
   async function handleDelete(entry: ExerciseLogEntry) {
     if (!(await attempt('delete that exercise', () => deleteExerciseLogEntry(entry.id)))) return
+    if (editing?.id === entry.id) stopEditing()
     setLastDeleted(entry)
     setUndoOpen(true)
     await reload()
@@ -249,7 +311,12 @@ export default function ExercisesPage() {
       )}
 
       {current && (
-        <Stack component="form" spacing={2} onSubmit={handleSubmit} noValidate>
+        <Stack component="form" ref={formRef} spacing={2} onSubmit={handleSubmit} noValidate sx={{ scrollMarginTop: 16 }}>
+          {editing && (
+            <Typography variant="h6" component="h2">
+              Edit {entryTitle(editing)}
+            </Typography>
+          )}
           {!weight && !isCustom && (
             <Alert severity="warning">
               Calories burned depend on your weight. <Link to="/weight">Add your weight</Link> to log this
@@ -375,9 +442,20 @@ export default function ExercisesPage() {
             </Typography>
           )}
           {saveError && <Alert severity="error">{saveError}</Alert>}
-          <Button type="submit" variant="contained" size="large" disabled={!isValid || saving}>
-            Add exercise
-          </Button>
+          {editing ? (
+            <Stack direction="row" spacing={2}>
+              <Button variant="outlined" size="large" onClick={stopEditing} sx={{ flex: 1 }}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="contained" size="large" disabled={!isValid || saving} sx={{ flex: 1 }}>
+                Save
+              </Button>
+            </Stack>
+          ) : (
+            <Button type="submit" variant="contained" size="large" disabled={!isValid || saving}>
+              Add exercise
+            </Button>
+          )}
         </Stack>
       )}
 
@@ -394,17 +472,17 @@ export default function ExercisesPage() {
                 <ListItem
                   key={entry.id}
                   divider
-                  disableGutters
+                  disablePadding
                   secondaryAction={
                     <IconButton edge="end" aria-label={`Delete ${title}`} onClick={() => handleDelete(entry)}>
                       <DeleteIcon />
                     </IconButton>
                   }
                 >
-                  <ListItemText
-                    primary={title}
-                    secondary={describeEntry(entry, distanceUnit, weightUnit)}
-                  />
+                  {/* Tapping an entry loads it into the form above for editing. */}
+                  <ListItemButton selected={editing?.id === entry.id} onClick={() => startEditing(entry)} sx={{ px: 0 }}>
+                    <ListItemText primary={title} secondary={describeEntry(entry, distanceUnit, weightUnit)} />
+                  </ListItemButton>
                 </ListItem>
               )
             })}

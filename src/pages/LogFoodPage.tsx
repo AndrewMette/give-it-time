@@ -5,23 +5,26 @@ import InputAdornment from '@mui/material/InputAdornment'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import { useMemo, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useCallback, useMemo, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import MacroFields from '../components/foods/MacroFields'
 import { initialMacroValues, macroValuesValid } from '../components/foods/macroValues'
-import { formatIsoDate } from '../dates'
+import { formatIsoDate, todayIso } from '../dates'
 import type { Food, FoodLogEntry, Macro, Nutrients } from '../db/db'
-import { saveFoodLogEntry } from '../db/foodLog'
+import { getFoodLogEntry, saveFoodLogEntry } from '../db/foodLog'
 import { datedPath, useLogDate } from '../logDate'
 import { useSave } from '../components/useSave'
 import LoadProblem from '../components/LoadProblem'
+import { useLoad } from '../components/useLoad'
 import { trackedMacros } from '../foods/macros'
 import {
   describeServing,
   formatCalories,
+  formatAmount,
   formatMacros,
   indexFoods,
   ingredientNutrients,
+  scaleNutrients,
   unitLabel,
 } from '../foods/nutrition'
 import { useFoods } from '../foods/useFoods'
@@ -32,40 +35,83 @@ function defaultAmount(food: Food): string {
   return String(food.kind === 'basic' ? food.servingAmount : 1)
 }
 
+/** An entry logged from a saved food, which has an amount to change. */
+type AmountEntry = FoodLogEntry & { amount: number; unit: string }
+
+const hasAmount = (entry: FoodLogEntry | undefined): entry is AmountEntry => entry?.amount !== undefined && entry.unit !== undefined
+
+const noEntry = () => Promise.resolve(undefined)
+
+/** Logs food, or with `?entry=<id>` edits that entry. */
 export default function LogFoodPage() {
+  const entryId = useSearchParams()[0].get('entry')
   const { foods, error, failed, retry } = useFoods()
+  const entry = useLoad(useCallback(() => (entryId ? getFoodLogEntry(entryId) : noEntry()), [entryId]))
   if (failed) return <LoadProblem what="your foods" error={error} onRetry={retry} />
-  if (!foods) return null
-  return <LogFoodForm foods={foods} />
+  if (entry.failed) return <LoadProblem what="that entry" error={entry.error} onRetry={entry.retry} />
+  if (!foods || !entry.loaded) return null
+  if (entryId && !entry.data) return <EntryGone />
+  return <LogFoodForm key={entryId} foods={foods} entry={entry.data} />
 }
 
-function LogFoodForm({ foods }: { foods: Food[] }) {
+/** Shown when the entry being edited no longer exists (e.g. it was deleted in another tab). */
+function EntryGone() {
+  const { date } = useLogDate()
+  return (
+    <Stack spacing={2}>
+      <Typography variant="h5" component="h1">
+        Edit food
+      </Typography>
+      <Typography color="text.secondary">This entry was deleted.</Typography>
+      <Button component={Link} to={datedPath('/', date)} variant="outlined" sx={{ alignSelf: 'flex-start' }}>
+        Back to Calories
+      </Button>
+    </Stack>
+  )
+}
+
+function LogFoodForm({ foods, entry }: { foods: Food[]; entry?: FoodLogEntry }) {
   const navigate = useNavigate()
-  const { date, isToday } = useLogDate()
+  const logDate = useLogDate()
+  // An entry stays on the day it was logged for.
+  const date = entry?.date ?? logDate.date
+  const isToday = date === todayIso()
   const macros = trackedMacros(useSettings().settings)
   const foodsById = useMemo(() => indexFoods(foods), [foods])
   const { saving, error: saveError, save } = useSave()
+  const oneOffEntry = entry && !hasAmount(entry) ? entry : undefined
 
   // What's typed in the Food box: a saved food's name once one is picked, otherwise the name of a new item.
-  const [name, setName] = useState('')
+  const [name, setName] = useState(entry?.name ?? '')
   // A saved food
-  const [foodId, setFoodId] = useState<string | null>(null)
-  const [amount, setAmount] = useState('')
+  const [foodId, setFoodId] = useState<string | null>(() => (entry?.foodId && foodsById.has(entry.foodId) ? entry.foodId : null))
+  const [amount, setAmount] = useState(hasAmount(entry) ? String(entry.amount) : '')
   // A new item, filled in by hand
-  const [calories, setCalories] = useState('')
-  const [macroValues, setMacroValues] = useState(() => initialMacroValues())
+  const [calories, setCalories] = useState(oneOffEntry ? String(oneOffEntry.calories) : '')
+  const [macroValues, setMacroValues] = useState(() => initialMacroValues(oneOffEntry))
+  // Editing a saved food's entry: until the Food box changes, a new amount scales what was logged rather than
+  // using the food's current nutrition, so editing the food since then doesn't change this entry.
+  const [keepLogged, setKeepLogged] = useState(hasAmount(entry))
 
+  const logged = keepLogged && hasAmount(entry) ? entry : undefined
   const food = foodId ? foodsById.get(foodId) : undefined
-  const isNewItem = !food && name.trim() !== ''
+  const amountUnit = logged ? logged.unit : food && unitLabel(food)
+  const isNewItem = amountUnit === undefined && name.trim() !== ''
   const amountValue = Number(amount)
   const amountValid = amount.trim() !== '' && amountValue > 0
-  const savedNutrients = food && amountValid ? ingredientNutrients({ foodId: food.id, amount: amountValue }, foodsById) : undefined
+  const amountNutrients = !amountValid
+    ? undefined
+    : logged
+      ? scaleNutrients(logged, amountValue / logged.amount)
+      : food && ingredientNutrients({ foodId: food.id, amount: amountValue }, foodsById)
 
-  const isValid = food
-    ? savedNutrients !== undefined
-    : isNewItem && calories.trim() !== '' && Number(calories) >= 0 && macroValuesValid(macroValues, macros)
+  const isValid =
+    amountUnit !== undefined
+      ? amountNutrients !== undefined
+      : isNewItem && calories.trim() !== '' && Number(calories) >= 0 && macroValuesValid(macroValues, macros)
 
   function selectFood(selected: Food | null) {
+    setKeepLogged(false)
     if (selected?.id === foodId) return
     setFoodId(selected?.id ?? null)
     setAmount(selected ? defaultAmount(selected) : '')
@@ -78,9 +124,10 @@ function LogFoodForm({ foods }: { foods: Food[] }) {
     selectFood((food && food.name.toLowerCase() === key ? food : foods.find((f) => f.name.toLowerCase() === key)) ?? null)
   }
 
-  /** Tracked macros come from the form (blank = 0). Untracked ones aren't asked for, so they're 0. */
+  /** Tracked macros come from the form (blank = 0). Untracked ones aren't asked for: 0, or what an edited item had. */
   function otherNutrients(): Nutrients {
-    const grams = (key: Macro) => (macros.some((macro) => macro.key === key) ? Number(macroValues[key]) || 0 : 0)
+    const grams = (key: Macro) =>
+      macros.some((macro) => macro.key === key) ? Number(macroValues[key]) || 0 : (oneOffEntry?.[key] ?? 0)
     return {
       calories: Number(calories),
       proteinG: grams('proteinG'),
@@ -93,19 +140,24 @@ function LogFoodForm({ foods }: { foods: Food[] }) {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!isValid) return
-    const base = { id: crypto.randomUUID(), date, loggedAt: Date.now() }
-    const entry: FoodLogEntry =
-      food && savedNutrients
-        ? { ...base, ...savedNutrients, name: food.name, foodId: food.id, amount: amountValue, unit: unitLabel(food) }
-        : { ...base, ...otherNutrients(), name: name.trim() }
-    if (await save(() => saveFoodLogEntry(entry))) navigate(datedPath('/', date))
+    // An edited entry keeps its id and its place in the day's list.
+    const base = { id: entry?.id ?? crypto.randomUUID(), date, loggedAt: entry?.loggedAt ?? Date.now() }
+    let saved: FoodLogEntry
+    if (logged && amountNutrients) {
+      saved = { ...base, ...amountNutrients, name: logged.name, ...(logged.foodId && { foodId: logged.foodId }), amount: amountValue, unit: logged.unit }
+    } else if (food && amountNutrients) {
+      saved = { ...base, ...amountNutrients, name: food.name, foodId: food.id, amount: amountValue, unit: unitLabel(food) }
+    } else {
+      saved = { ...base, ...otherNutrients(), name: name.trim() }
+    }
+    if (await save(() => saveFoodLogEntry(saved))) navigate(datedPath('/', date))
   }
 
   return (
     <Stack component="form" spacing={3} onSubmit={handleSubmit} noValidate>
       <Stack spacing={0.5}>
         <Typography variant="h5" component="h1">
-          Log food
+          {entry ? 'Edit food' : 'Log food'}
         </Typography>
         <Typography color="text.secondary">{isToday ? `Today, ${formatIsoDate(date)}` : formatIsoDate(date)}</Typography>
       </Stack>
@@ -132,7 +184,9 @@ function LogFoodForm({ foods }: { foods: Food[] }) {
             {...params}
             label="Food"
             helperText={
-              food
+              logged
+                ? `Logged as ${formatAmount(logged.amount, logged.unit)}`
+                : food
                 ? `1 serving = ${describeServing(food)}`
                 : isNewItem
                   ? 'Not one of your foods. Enter its calories below.'
@@ -144,7 +198,7 @@ function LogFoodForm({ foods }: { foods: Food[] }) {
         )}
       />
 
-      {food ? (
+      {amountUnit !== undefined ? (
         <Stack spacing={2}>
           <TextField
             label="Amount"
@@ -153,12 +207,12 @@ function LogFoodForm({ foods }: { foods: Food[] }) {
             onChange={(event) => setAmount(event.target.value)}
             slotProps={{
               htmlInput: { inputMode: 'decimal', min: 0, step: 'any' },
-              input: { endAdornment: <InputAdornment position="end">{unitLabel(food)}</InputAdornment> },
+              input: { endAdornment: <InputAdornment position="end">{amountUnit}</InputAdornment> },
             }}
           />
-          {savedNutrients && (
+          {amountNutrients && (
             <Typography sx={{ fontWeight: 500 }}>
-              {[formatCalories(savedNutrients.calories), formatMacros(savedNutrients, macros)].filter(Boolean).join(' · ')}
+              {[formatCalories(amountNutrients.calories), formatMacros(amountNutrients, macros)].filter(Boolean).join(' · ')}
             </Typography>
           )}
         </Stack>
@@ -188,7 +242,7 @@ function LogFoodForm({ foods }: { foods: Food[] }) {
           Cancel
         </Button>
         <Button type="submit" variant="contained" size="large" disabled={!isValid || saving} sx={{ flex: 1 }}>
-          Log
+          {entry ? 'Save' : 'Log'}
         </Button>
       </Stack>
     </Stack>

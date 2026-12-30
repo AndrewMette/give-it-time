@@ -1,11 +1,17 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { addDays, isIsoDate, todayIso } from './dates'
-import type { IsoDate } from './db/db'
+import type { FoodLogEntry, IsoDate } from './db/db'
 
 /** A dated page's URL for a day; today has no `?date`, so the plain URL always means today. */
 export function datedPath(path: string, date: IsoDate): string {
   return date === todayIso() ? path : `${path}?date=${date}`
+}
+
+/** Log food's URL for editing an entry (`?entry=`), on the entry's day. */
+export function editFoodPath(entry: FoodLogEntry): string {
+  const path = datedPath('/log-food', entry.date)
+  return `${path}${path.includes('?') ? '&' : '?'}entry=${encodeURIComponent(entry.id)}`
 }
 
 /**

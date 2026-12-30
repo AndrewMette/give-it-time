@@ -10,12 +10,14 @@ import { resetDb } from '../test/resetDb'
 beforeEach(resetDb)
 
 async function entryRow(name: string) {
-  const list = await screen.findByRole('list', { name: 'Exercises done' })
-  const row = within(list)
-    .getAllByRole('listitem')
-    .find((item) => within(item).queryByText(name, { exact: true }))
-  if (!row) throw new Error(`No row for ${name}`)
-  return row
+  // Waits for the row itself, not just the list, which may already be showing other entries.
+  return waitFor(() => {
+    const row = within(screen.getByRole('list', { name: 'Exercises done' }))
+      .getAllByRole('listitem')
+      .find((item) => within(item).queryByText(name, { exact: true }))
+    if (!row) throw new Error(`No row for ${name}`)
+    return row
+  })
 }
 
 async function chooseExercise(user: ReturnType<typeof userEvent.setup>, name: string) {
@@ -375,6 +377,124 @@ describe('ExercisesPage', () => {
     expect(await screen.findByText(/Calories burned depend on your weight/)).toBeInTheDocument()
     await user.type(screen.getByRole('spinbutton', { name: /Minutes/ }), '30')
     expect(screen.getByRole('button', { name: 'Add exercise' })).toBeDisabled()
+  })
+
+  describe('editing an exercise', () => {
+    const jog = {
+      id: 'e1',
+      date: todayIso(),
+      activity: 'jogging' as const,
+      minutes: 30,
+      met: 7.5,
+      compendiumCode: '12020',
+      weightKg: 80,
+      caloriesBurned: 260,
+      loggedAt: 1,
+    }
+    const tennis = { id: 'e2', date: todayIso(), activity: 'other' as const, label: 'Tennis', minutes: 0, caloriesBurned: 410, loggedAt: 2 }
+
+    it('loads a tapped entry into the form and saves the change in place, working out calories again', async () => {
+      const user = userEvent.setup()
+      await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
+      await saveWeightEntry({ date: todayIso(), weightKg: 80 })
+      await saveExerciseLogEntry(jog)
+      await saveExerciseLogEntry(tennis)
+      renderAppAt('/exercises')
+
+      await user.click(within(await entryRow('Jogging')).getByRole('button', { name: /^Jogging/ }))
+      expect(screen.getByRole('heading', { name: 'Edit Jogging' })).toBeInTheDocument()
+      const minutes = screen.getByRole('spinbutton', { name: /Minutes/ })
+      expect(minutes).toHaveValue(30)
+      await user.clear(minutes)
+      await user.type(minutes, '60')
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+
+      expect(await entryRow('Jogging')).toHaveTextContent('60 min · 520 cal')
+      expect(screen.getByRole('button', { name: 'Add exercise' })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Edit Jogging' })).not.toBeInTheDocument()
+      const entries = await listExerciseLogEntries(todayIso())
+      expect(entries.map((entry) => entry.id)).toEqual(['e1', 'e2'])
+      expect(entries[0]).toMatchObject({ minutes: 60, loggedAt: 1 })
+      expect(entries[0].caloriesBurned).toBeCloseTo(520)
+    })
+
+    it('keeps distance, climb and weight carried exactly as stored when only other fields change', async () => {
+      const user = userEvent.setup()
+      // Weight carried isn't asked for in Settings, but this entry has one, so it's kept.
+      await saveWeightEntry({ date: todayIso(), weightKg: 80 })
+      await saveExerciseLogEntry({ ...jog, activity: 'walking', distanceKm: 5, elevationGainM: 100, addedWeightKg: 9 })
+      renderAppAt('/exercises')
+
+      await user.click(within(await entryRow('Walking')).getByRole('button', { name: /^Walking/ }))
+      expect(screen.getByRole('spinbutton', { name: 'Distance' })).toHaveValue(3.11)
+      expect(screen.getByRole('spinbutton', { name: 'Elevation gain' })).toHaveValue(328)
+      expect(screen.getByRole('spinbutton', { name: 'Added weight' })).toHaveValue(19.8)
+      const minutes = screen.getByRole('spinbutton', { name: /Minutes/ })
+      await user.clear(minutes)
+      await user.type(minutes, '45')
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(async () => expect((await listExerciseLogEntries(todayIso()))[0].minutes).toBe(45))
+      expect((await listExerciseLogEntries(todayIso()))[0]).toMatchObject({ distanceKm: 5, elevationGainM: 100, addedWeightKg: 9 })
+    })
+
+    it('edits an Other exercise’s name and calories', async () => {
+      const user = userEvent.setup()
+      await saveExerciseLogEntry(tennis)
+      renderAppAt('/exercises')
+
+      await user.click(within(await entryRow('Tennis')).getByRole('button', { name: /^Tennis/ }))
+      expect(screen.getByRole('textbox', { name: /Name/ })).toHaveValue('Tennis')
+      const calories = screen.getByRole('spinbutton', { name: /Calories burned/ })
+      expect(calories).toHaveValue(410)
+      expect(screen.getByRole('spinbutton', { name: /Minutes/ })).toHaveValue(null)
+      await user.clear(calories)
+      await user.type(calories, '350')
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+
+      expect(await entryRow('Tennis')).toHaveTextContent('350 cal')
+      expect(await listExerciseLogEntries(todayIso())).toEqual([expect.objectContaining({ id: 'e2', label: 'Tennis', minutes: 0, caloriesBurned: 350 })])
+    })
+
+    it('leaves the entry unchanged on Cancel', async () => {
+      const user = userEvent.setup()
+      await saveExerciseLogEntry(tennis)
+      renderAppAt('/exercises')
+
+      await user.click(within(await entryRow('Tennis')).getByRole('button', { name: /^Tennis/ }))
+      await user.type(screen.getByRole('spinbutton', { name: /Calories burned/ }), '0')
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      expect(screen.getByRole('button', { name: 'Add exercise' })).toBeInTheDocument()
+      expect(screen.getByRole('spinbutton', { name: /Calories burned/ })).toHaveValue(null)
+      expect(await entryRow('Tennis')).toHaveTextContent('410 cal')
+      expect(await listExerciseLogEntries(todayIso())).toEqual([tennis])
+    })
+
+    it('stops editing when the day changes', async () => {
+      const user = userEvent.setup()
+      await saveExerciseLogEntry(tennis)
+      renderAppAt('/exercises')
+
+      await user.click(within(await entryRow('Tennis')).getByRole('button', { name: /^Tennis/ }))
+      await user.click(screen.getByRole('button', { name: 'Previous day' }))
+
+      expect(await screen.findByText('No exercise logged for this day.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Add exercise' })).toBeInTheDocument()
+      expect(screen.queryByRole('textbox', { name: /Name/ })).toHaveValue('')
+    })
+
+    it('stops editing an entry that gets deleted', async () => {
+      const user = userEvent.setup()
+      await saveExerciseLogEntry(tennis)
+      renderAppAt('/exercises')
+
+      await user.click(within(await entryRow('Tennis')).getByRole('button', { name: /^Tennis/ }))
+      await user.click(screen.getByRole('button', { name: 'Delete Tennis' }))
+
+      expect(await screen.findByText('No exercise logged yet today.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Add exercise' })).toBeInTheDocument()
+    })
   })
 
   it('deletes an exercise and can undo it', async () => {
