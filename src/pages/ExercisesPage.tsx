@@ -140,8 +140,8 @@ export default function ExercisesPage() {
   const isCustom = activity.kind === 'custom'
   const variant = findVariant(activity, variantId) ?? (activity.kind === 'variants' ? defaultVariant(activity) : undefined)
   const minutesValue = Number(minutes)
-  // Minutes are required to calculate calories; for "other" they're optional (blank = 0).
-  const minutesValid = minutes.trim() === '' ? isCustom : minutesValue > 0
+  // Minutes are required to calculate calories; for "other" they're optional (blank or 0 = none).
+  const minutesValid = minutes.trim() === '' ? isCustom : isCustom ? minutesValue >= 0 : minutesValue > 0
   // Distance is optional (blank = unknown), and only asked for distance-based activities.
   const distanceKm = activity.kind === 'speed' && distance.trim() !== '' ? toKm(Number(distance), distanceUnit) : undefined
   const distanceValid = distanceKm === undefined || distanceKm > 0

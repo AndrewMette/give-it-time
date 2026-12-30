@@ -336,6 +336,14 @@ describe('ExercisesPage', () => {
     await user.type(screen.getByRole('spinbutton', { name: /Minutes/ }), '45')
     await user.click(screen.getByRole('button', { name: 'Add exercise' }))
     expect(await entryRow('Pickleball')).toHaveTextContent('45 min · 300 cal')
+
+    // Typing 0 minutes is the same as leaving them blank.
+    await user.type(screen.getByRole('textbox', { name: /Name/ }), 'Stretching')
+    await user.type(screen.getByRole('spinbutton', { name: /Calories burned/ }), '20')
+    await user.type(screen.getByRole('spinbutton', { name: /Minutes/ }), '0')
+    await user.click(screen.getByRole('button', { name: 'Add exercise' }))
+    expect(await entryRow('Stretching')).toHaveTextContent('20 cal')
+    expect((await listExerciseLogEntries(todayIso())).find((entry) => entry.label === 'Stretching')).toMatchObject({ minutes: 0 })
   })
 
   it('logs to the day the page was opened on when left open past midnight', async () => {
