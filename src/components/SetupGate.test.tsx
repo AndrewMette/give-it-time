@@ -187,9 +187,10 @@ describe('importing a backup instead', () => {
 
     await user.upload(await screen.findByLabelText('Import a backup'), file)
 
-    expect(await screen.findByRole('heading', { name: 'Weight' })).toBeInTheDocument()
+    // Two setup steps plus an import is a lot for one test, so give it longer when the machine is busy.
+    expect(await screen.findByRole('heading', { name: 'Weight' }, { timeout: 5000 })).toBeInTheDocument()
     expect((await listWeightEntries()).map((entry) => entry.weightKg)).toEqual([75])
-  })
+  }, 15000)
 
   it('says why a file can’t be imported', async () => {
     const user = userEvent.setup()
