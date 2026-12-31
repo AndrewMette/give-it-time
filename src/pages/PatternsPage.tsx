@@ -12,7 +12,7 @@ import { LineChart, type LineSeries } from '@mui/x-charts/LineChart'
 import type { YAxis } from '@mui/x-charts/models'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { addDays, formatIsoDate, todayIso, toIsoDate } from '../dates'
+import { addDays, daysBetween, formatIsoDate, todayIso, toIsoDate } from '../dates'
 import { listDailyExercise, listDailyMacros, listDailyNetCalories, type DailyExercise, type DailyMacros, type DailyNetCalories } from '../db/dailyCalories'
 import type { IsoDate, Profile, PatternChart, PatternLine, PatternRange, WeightEntry } from '../db/db'
 import { loadProfile } from '../db/profile'
@@ -107,6 +107,8 @@ function dailyLine(points: DatedValue[]): DatedPoint[] {
 interface DatedPoint {
   date: IsoDate
   value: number | null
+  /** Worked out rather than recorded (e.g. weight where a range starts between weigh-ins): no mark, and the tooltip says so. */
+  estimated?: boolean
 }
 
 /** One line the user can show or hide. */
@@ -187,8 +189,9 @@ function PatternChartView({ title, onShowChart, series, shows, onToggle, yAxes, 
   const hasRightAxis = axes.some((axis) => axis.position === 'right')
 
   const chartSeries: LineSeries[] = shown.map((line) => {
-    const byDate = new Map(line.points.map((point) => [point.date, point.value]))
-    const values = dates.map((date) => byDate.get(date) ?? null)
+    const byDate = new Map(line.points.map((point) => [point.date, point]))
+    const values = dates.map((date) => byDate.get(date)?.value ?? null)
+    const estimated = (index: number) => byDate.get(dates[index])?.estimated === true
     return {
       id: line.id,
       data: values,
@@ -197,8 +200,9 @@ function PatternChartView({ title, onShowChart, series, shows, onToggle, yAxes, 
       color: line.color,
       curve: 'linear',
       connectNulls: line.connectNulls,
-      showMark: ({ index }) => line.showMark(values, index),
-      valueFormatter: (value) => (value === null ? null : line.format(value)),
+      showMark: ({ index }) => !estimated(index) && line.showMark(values, index),
+      valueFormatter: (value, { dataIndex }) =>
+        value === null ? null : estimated(dataIndex) ? `${line.format(value)} (estimated)` : line.format(value),
     }
   })
 
@@ -334,11 +338,20 @@ export default function PatternsPage() {
   const averageNet = visibleCalories.reduce((sum, day) => sum + day.net, 0) / visibleCalories.length
   const visibleMacros = (data?.macros ?? []).filter((day) => inRange(day.date))
 
+  const weightPoints: DatedPoint[] = visibleWeights.map((entry) => ({ date: entry.date, value: fromKg(entry.weightKg, weightUnit) }))
+  // When the range starts between two weigh-ins, the line starts at the range's edge, from a weight estimated
+  // between them, rather than partway in at the first weigh-in.
+  const weightBefore = (data?.weights ?? []).findLast((entry) => !inRange(entry.date))
+  if (weightBefore && firstWeight && firstWeight.date !== from) {
+    const share = daysBetween(weightBefore.date, from) / daysBetween(weightBefore.date, firstWeight.date)
+    const weightKg = weightBefore.weightKg + (firstWeight.weightKg - weightBefore.weightKg) * share
+    weightPoints.unshift({ date: from, value: fromKg(weightKg, weightUnit), estimated: true })
+  }
   const weightSeries: PatternSeries = {
     id: 'weight',
     label: `Weight (${weightUnit})`,
     color: primaryColors[scheme],
-    points: visibleWeights.map((entry) => ({ date: entry.date, value: fromKg(entry.weightKg, weightUnit) })),
+    points: weightPoints,
     yAxisId: 'weight',
     connectNulls: true,
     // Points help with a few weigh-ins but clutter the line with many.

@@ -186,6 +186,28 @@ describe('PatternsPage', () => {
     expect(document.querySelectorAll('.MuiLineChart-mark')).toHaveLength(3)
   })
 
+  it('starts the weight line at the edge of a range that begins between weigh-ins', async () => {
+    const user = userEvent.setup()
+    await saveWeightEntry({ date: daysAgo(35), weightKg: 80 })
+    await saveWeightEntry({ date: daysAgo(25), weightKg: 79 })
+    await saveWeightEntry({ date: daysAgo(10), weightKg: 78 })
+    renderAppAt('/patterns')
+    await user.click(await screen.findByRole('button', { name: '1M' }))
+
+    const chart = await section('Weight and net calories')
+    // The change is from the first real weigh-in in the range, not the estimate.
+    expect(chart.getByLabelText('Weight change')).toHaveTextContent('−2.2 lb since')
+    const points = chart.lines()[0].getAttribute('d')!.split(/[ML]/).filter(Boolean)
+    // An estimated point where the range starts, then the two weigh-ins; only the weigh-ins are marked.
+    expect(points).toHaveLength(3)
+    expect(chart.marks()).toHaveLength(2)
+
+    // A range that reaches back to the first weigh-in has nothing to estimate.
+    await user.click(screen.getByRole('button', { name: '3M' }))
+    expect(chart.lines()[0].getAttribute('d')!.split(/[ML]/).filter(Boolean)).toHaveLength(3)
+    expect(chart.marks()).toHaveLength(3)
+  })
+
   it('changes the time range', async () => {
     const user = userEvent.setup()
     await saveWeightEntry({ date: daysAgo(200), weightKg: 90 })
