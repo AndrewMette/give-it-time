@@ -17,6 +17,16 @@ export async function listExerciseLogEntries(date: IsoDate): Promise<ExerciseLog
   return entries.sort((a, b) => a.loggedAt - b.loggedAt)
 }
 
+/** The most recently logged exercise on any day, to start the form on that activity again. */
+export async function latestExerciseLogEntry(): Promise<ExerciseLogEntry | undefined> {
+  const db = await getDb()
+  let latest: ExerciseLogEntry | undefined
+  for (const entry of await db.getAll('exerciseLog')) {
+    if (!latest || entry.loggedAt > latest.loggedAt) latest = entry
+  }
+  return latest
+}
+
 /** The weight carried on the most recently logged exercise that had one, to suggest it again. */
 export async function latestAddedWeightKg(): Promise<number | undefined> {
   const db = await getDb()

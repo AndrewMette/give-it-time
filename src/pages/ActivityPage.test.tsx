@@ -226,6 +226,24 @@ describe('ActivityPage', () => {
     expect(saved).not.toHaveProperty('addedWeightKg')
   })
 
+  it('starts on the exercise and type logged most recently, on any day', async () => {
+    await saveWeightEntry({ date: todayIso(), weightKg: 80 })
+    const logged = { minutes: 30, met: 6, compendiumCode: '02050', weightKg: 80, caloriesBurned: 150 }
+    await saveExerciseLogEntry({ ...logged, id: 'lifting', date: addDays(todayIso(), -2), activity: 'weightLifting', variant: 'powerLifting', loggedAt: 2 })
+    // Logged earlier, though for a later day.
+    await saveExerciseLogEntry({ ...logged, id: 'yoga', date: addDays(todayIso(), -1), activity: 'yoga', variant: 'hatha', loggedAt: 1 })
+    renderAppAt('/activity')
+
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Exercise' })).toHaveTextContent('Weight Lifting'))
+    expect(screen.getByRole('combobox', { name: 'Type' })).toHaveTextContent('Power Lifting')
+  })
+
+  it('starts on walking before anything is logged', async () => {
+    await saveWeightEntry({ date: todayIso(), weightKg: 80 })
+    renderAppAt('/activity')
+    expect(await screen.findByRole('combobox', { name: 'Exercise' })).toHaveTextContent('Walking')
+  })
+
   it('asks for the type of weight lifting and uses its MET', async () => {
     const user = userEvent.setup()
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })

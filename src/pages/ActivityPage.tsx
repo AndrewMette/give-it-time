@@ -22,6 +22,7 @@ import type { ExerciseLogEntry, IsoDate, WeightEntry } from '../db/db'
 import {
   deleteExerciseLogEntry,
   latestAddedWeightKg,
+  latestExerciseLogEntry,
   listExerciseLogEntries,
   saveExerciseLogEntry,
 } from '../db/exerciseLog'
@@ -144,6 +145,8 @@ export default function ActivityPage() {
   // The entry loaded into the form for editing (tap a row); the form adds a new entry when null.
   const [editing, setEditing] = useState<ExerciseLogEntry | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
+  // Set once the user picks an activity (or edits an entry), so the remembered one doesn't replace it on arrival.
+  const activityChosen = useRef(false)
 
   function clearForm() {
     setMinutes('')
@@ -163,6 +166,7 @@ export default function ActivityPage() {
 
   function startEditing(entry: ExerciseLogEntry) {
     setEditing(entry)
+    activityChosen.current = true
     setActivityId(entry.activity)
     setVariantId(entry.variant)
     setMinutes(entry.minutes > 0 ? String(entry.minutes) : '')
@@ -173,6 +177,23 @@ export default function ActivityPage() {
     setCalories(entry.activity === 'other' ? String(entry.caloriesBurned) : '')
     formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   }
+
+  // Start on the activity (and type) last logged, as people tend to repeat the same exercise.
+  useEffect(() => {
+    let cancelled = false
+    latestExerciseLogEntry().then(
+      (entry) => {
+        if (cancelled || !entry || activityChosen.current || !findActivity(entry.activity)) return
+        setActivityId(entry.activity)
+        setVariantId(entry.variant)
+      },
+      // Only a starting choice: if it can't be read, the form starts on the first activity.
+      () => {},
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -233,6 +254,7 @@ export default function ActivityPage() {
       : undefined
 
   function chooseActivity(id: ActivityId) {
+    activityChosen.current = true
     setActivityId(id)
     setVariantId(undefined)
   }
