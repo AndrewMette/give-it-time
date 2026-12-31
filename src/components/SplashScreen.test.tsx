@@ -38,6 +38,19 @@ describe('SplashScreen', () => {
     expect(onDone).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the status bar green until it starts fading away', async () => {
+    const green = document.createElement('meta')
+    green.id = 'splash-theme-color'
+    document.head.append(green)
+    render(<SplashScreen onDone={jest.fn()} />)
+
+    await advance(TEXT_FADE_MS + HOLD_MS)
+    expect(document.getElementById('splash-theme-color')).toBeInTheDocument()
+
+    await advance(TEXT_FADE_MS)
+    expect(document.getElementById('splash-theme-color')).not.toBeInTheDocument()
+  })
+
   it('does not call onDone after being unmounted', async () => {
     const onDone = jest.fn()
     const { unmount } = render(<SplashScreen onDone={onDone} />)

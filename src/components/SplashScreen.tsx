@@ -50,6 +50,12 @@ export default function SplashScreen({ onDone }: SplashScreenProps) {
     }
   }, [])
 
+  // index.html keeps the status bar green to match the splash; once it fades, the bar takes the page's color.
+  useEffect(() => {
+    if (phase === 'exit') document.getElementById('splash-theme-color')?.remove()
+  }, [phase])
+  useEffect(() => () => document.getElementById('splash-theme-color')?.remove(), [])
+
   useEffect(() => {
     const handleResize = () => setLayout(fitSplashText(window.innerWidth, window.innerHeight))
     window.addEventListener('resize', handleResize)

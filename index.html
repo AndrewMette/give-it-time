@@ -6,7 +6,11 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#2e7d32" />
+    <!-- The status bar (Android) matches the page: MUI's light and dark backgrounds. Browsers use the first
+         theme-color that applies, so the brand green below wins until SplashScreen removes it as it fades. -->
+    <meta name="theme-color" content="#2e7d32" id="splash-theme-color" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121212" />
     <meta name="description" content="Track weight, calories eaten, and calories burned." />
     <title>Give It Time</title>
     <!-- Brand green until the app (and its splash screen) renders, so launch doesn't flash white.

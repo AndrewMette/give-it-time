@@ -1,7 +1,7 @@
 import { createTheme } from '@mui/material/styles'
 import type { Macro } from './db/db'
 
-/** The app's brand green, used for the light theme, the splash screen, the icon, and the PWA theme color. */
+/** The app's brand green, used for the light theme, the splash screen (and the status bar while it shows), the icon, and the PWA launch screen. */
 export const BRAND_GREEN = '#2e7d32'
 
 /** Primary color per color scheme. Exported for drawing (e.g. SVG charts) that can't use the theme's CSS variables. */
