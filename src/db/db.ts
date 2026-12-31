@@ -151,7 +151,10 @@ export interface ExerciseLogEntry {
   elevationGainM?: number
   /** The part of `caloriesBurned` from climbing `elevationGainM` (see `climbingCalories`); present when it was given. */
   climbingCalories?: number
-  /** The MET used, from the Compendium entry `compendiumCode`. Absent for "other", whose calories the user enters. */
+  /**
+   * The MET used: the Compendium entry `compendiumCode`'s, or for an activity with `editableMet`, whatever the user
+   * changed it to (the code still names the type it was suggested for). Absent for "other", whose calories the user enters.
+   */
   met?: number
   /** Absent for "other", and on entries logged before codes were recorded. */
   compendiumCode?: string

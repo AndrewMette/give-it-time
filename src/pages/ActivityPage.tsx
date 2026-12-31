@@ -73,6 +73,10 @@ async function loadDay(date: IsoDate): Promise<DayData> {
   return { entries, weight }
 }
 
+/** The METs a changed one may be: above 1, since resting is subtracted, and at most a hard sprint's. */
+const MIN_MET = 1
+const MAX_MET = 20
+
 /** Above this share of body weight, carrying a load costs more than counting it as extra body weight estimates. */
 const ADDED_WEIGHT_ACCURATE_UP_TO = 0.3
 
@@ -138,6 +142,8 @@ export default function ActivityPage() {
   // "Other"
   const [label, setLabel] = useState('')
   const [calories, setCalories] = useState('')
+  // The MET typed over the suggestion, for activities with `editableMet`; null while showing the suggestion.
+  const [metText, setMetText] = useState<string | null>(null)
   const { saving, error: saveError, save } = useSave()
   // Kept separate from `undoOpen` so the bar's message stays put while it animates closed.
   const [lastDeleted, setLastDeleted] = useState<ExerciseLogEntry | null>(null)
@@ -154,6 +160,7 @@ export default function ActivityPage() {
     setElevation('')
     setLabel('')
     setCalories('')
+    setMetText(null)
   }
 
   function stopEditing() {
@@ -175,6 +182,7 @@ export default function ActivityPage() {
     setAddedWeight(entry.addedWeightKg !== undefined ? addedWeightText(entry.addedWeightKg, weightUnit) : '')
     setLabel(entry.label ?? '')
     setCalories(entry.activity === 'other' ? String(entry.caloriesBurned) : '')
+    setMetText(entry.met !== undefined ? String(entry.met) : null)
     formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   }
 
@@ -240,23 +248,28 @@ export default function ActivityPage() {
   const caloriesValid = calories.trim() !== '' && Number(calories) >= 0
   const speed = minutesValid ? speedKmPerHour(distanceKm, minutesValue) : undefined
   const metSource = isCustom ? undefined : metSourceFor(activity, { minutes: minutesValue, distanceKm, variantId: variant?.id })
+  const editsMet = activity.kind === 'variants' && activity.editableMet === true && metSource !== undefined
+  const met = editsMet && metText !== null ? Number(metText) : metSource?.met
+  const metValid = !editsMet || metText === null || (metText.trim() !== '' && met !== undefined && met > MIN_MET && met <= MAX_MET)
+  const metChanged = metSource !== undefined && met !== metSource.met
   const weight = current?.weight
   const isValid = isCustom
     ? label.trim() !== '' && caloriesValid && minutesValid
-    : weight !== undefined && minutesValid && distanceValid && elevationValid && addedWeightValid
+    : weight !== undefined && minutesValid && distanceValid && elevationValid && addedWeightValid && metValid
   const climbing =
     activity.kind === 'speed' && elevationGainM !== undefined && weight
       ? climbingCalories(activity, weight.weightKg + (addedKg ?? 0), elevationGainM)
       : undefined
   const preview =
-    metSource && weight && isValid
-      ? exerciseCalories(metSource.met, weight.weightKg, minutesValue, addedKg) + (climbing ?? 0)
+    met !== undefined && weight && isValid
+      ? exerciseCalories(met, weight.weightKg, minutesValue, addedKg) + (climbing ?? 0)
       : undefined
 
   function chooseActivity(id: ActivityId) {
     activityChosen.current = true
     setActivityId(id)
     setVariantId(undefined)
+    setMetText(null)
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -271,17 +284,17 @@ export default function ActivityPage() {
       loggedAt: editing?.loggedAt ?? Date.now(),
     }
     let entry: ExerciseLogEntry
-    if (metSource && weight) {
+    if (metSource && met !== undefined && weight) {
       entry = {
         ...base,
         ...(variant && { variant: variant.id }),
         ...(distanceKm !== undefined && { distanceKm }),
         ...(elevationGainM !== undefined && climbing !== undefined && { elevationGainM, climbingCalories: climbing }),
         ...(addedKg !== undefined && { addedWeightKg: addedKg }),
-        met: metSource.met,
+        met,
         compendiumCode: metSource.code,
         weightKg: weight.weightKg,
-        caloriesBurned: exerciseCalories(metSource.met, weight.weightKg, minutesValue, addedKg) + (climbing ?? 0),
+        caloriesBurned: exerciseCalories(met, weight.weightKg, minutesValue, addedKg) + (climbing ?? 0),
       }
     } else {
       entry = { ...base, label: label.trim(), caloriesBurned: Number(calories) }
@@ -362,13 +375,37 @@ export default function ActivityPage() {
             ))}
           </TextField>
           {activity.kind === 'variants' && variant && (
-            <TextField select label="Type" value={variant.id} onChange={(event) => setVariantId(event.target.value)}>
+            <TextField
+              select
+              label="Type"
+              value={variant.id}
+              onChange={(event) => {
+                // A new type brings its own suggestion.
+                setVariantId(event.target.value)
+                setMetText(null)
+              }}
+            >
               {activity.variants.map((option) => (
                 <MenuItem key={option.id} value={option.id}>
                   {option.label}
                 </MenuItem>
               ))}
             </TextField>
+          )}
+          {editsMet && metSource && (
+            <TextField
+              label="MET"
+              type="number"
+              value={metText ?? String(metSource.met)}
+              onChange={(event) => setMetText(event.target.value)}
+              error={!metValid}
+              helperText={
+                metValid
+                  ? `How hard it was. ${metSource.met} is typical for this type; change it for an easier or harder session.`
+                  : `Enter a MET above ${MIN_MET} and up to ${MAX_MET}.`
+              }
+              slotProps={{ htmlInput: { inputMode: 'decimal', min: MIN_MET, max: MAX_MET, step: 'any' } }}
+            />
           )}
           {isCustom && (
             <TextField
@@ -453,12 +490,12 @@ export default function ActivityPage() {
               }}
             />
           )}
-          {preview !== undefined && metSource && weight && (
+          {preview !== undefined && metSource && met !== undefined && weight && (
             <Typography aria-label="Estimate">
               About <strong>{formatCalories(preview)}</strong> burned at {formatWeight(weight.weightKg, weightUnit)}
               {addedKg !== undefined && ` + ${formatAddedWeight(addedKg, weightUnit)} carried`}
               <Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block' }}>
-                {metSource.met} MET · {metSource.description}
+                {met} MET{metChanged && ` (${metSource.met} suggested)`} · {metSource.description}
               </Typography>
               {climbing !== undefined && climbing > 0 && elevationGainM !== undefined && (
                 <Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block' }}>

@@ -266,6 +266,53 @@ describe('ActivityPage', () => {
     expect(saved).toMatchObject({ activity: 'weightLifting', variant: 'powerLifting', met: 6, compendiumCode: '02050' })
   })
 
+  it('suggests weight lifting’s MET for the type, which can be changed before saving', async () => {
+    const user = userEvent.setup()
+    await saveWeightEntry({ date: todayIso(), weightKg: 80 })
+    renderAppAt('/activity')
+
+    await chooseExercise(user, 'Weight Lifting')
+    const metField = screen.getByRole('spinbutton', { name: 'MET' })
+    expect(metField).toHaveValue(3.5)
+    await user.click(screen.getByRole('combobox', { name: 'Type' }))
+    await user.click(screen.getByRole('option', { name: 'Power Lifting' }))
+    expect(metField).toHaveValue(6)
+
+    await user.type(screen.getByRole('spinbutton', { name: /Minutes/ }), '60')
+    await user.clear(metField)
+    await user.type(metField, '1')
+    expect(screen.getByText('Enter a MET above 1 and up to 20.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add exercise' })).toBeDisabled()
+    await user.clear(metField)
+    await user.type(metField, '4.5')
+    // (4.5 − 1) × 80 kg × 1 h
+    expect(screen.getByLabelText('Estimate')).toHaveTextContent('About 280 cal burned')
+    expect(screen.getByLabelText('Estimate')).toHaveTextContent('4.5 MET (6 suggested)')
+    await user.click(screen.getByRole('button', { name: 'Add exercise' }))
+
+    expect(await entryRow('Weight Lifting')).toHaveTextContent('Power Lifting · 60 min · 280 cal')
+    const [saved] = await listExerciseLogEntries(todayIso())
+    expect(saved).toMatchObject({ variant: 'powerLifting', met: 4.5, compendiumCode: '02050', caloriesBurned: 280 })
+    // The next exercise starts from the suggestion again.
+    expect(metField).toHaveValue(6)
+  })
+
+  it('suggests the new type’s MET when the type changes, and only offers a MET for weight lifting', async () => {
+    const user = userEvent.setup()
+    await saveWeightEntry({ date: todayIso(), weightKg: 80 })
+    renderAppAt('/activity')
+
+    await chooseExercise(user, 'Weight Lifting')
+    await user.clear(screen.getByRole('spinbutton', { name: 'MET' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'MET' }), '8')
+    await user.click(screen.getByRole('combobox', { name: 'Type' }))
+    await user.click(screen.getByRole('option', { name: 'Circuit Training' }))
+    expect(screen.getByRole('spinbutton', { name: 'MET' })).toHaveValue(5.8)
+
+    await chooseExercise(user, 'Swimming')
+    expect(screen.queryByRole('spinbutton', { name: 'MET' })).not.toBeInTheDocument()
+  })
+
   it('defaults swimming to its first type and resets the type when the exercise changes', async () => {
     const user = userEvent.setup()
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
@@ -472,6 +519,32 @@ describe('ActivityPage', () => {
 
       expect(await entryRow('Tennis')).toHaveTextContent('350 cal')
       expect(await listExerciseLogEntries(todayIso())).toEqual([expect.objectContaining({ id: 'e2', label: 'Tennis', minutes: 0, caloriesBurned: 350 })])
+    })
+
+    it('keeps the MET a weight lifting entry was saved with', async () => {
+      const user = userEvent.setup()
+      await saveWeightEntry({ date: todayIso(), weightKg: 80 })
+      await saveExerciseLogEntry({
+        id: 'lift',
+        date: todayIso(),
+        activity: 'weightLifting',
+        variant: 'powerLifting',
+        minutes: 60,
+        met: 4.5,
+        compendiumCode: '02050',
+        weightKg: 80,
+        caloriesBurned: 280,
+        loggedAt: 1,
+      })
+      renderAppAt('/activity')
+
+      await user.click(within(await entryRow('Weight Lifting')).getByRole('button', { name: /^Weight Lifting/ }))
+      expect(screen.getByRole('spinbutton', { name: 'MET' })).toHaveValue(4.5)
+      await user.clear(screen.getByRole('spinbutton', { name: /Minutes/ }))
+      await user.type(screen.getByRole('spinbutton', { name: /Minutes/ }), '30')
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(async () => expect((await listExerciseLogEntries(todayIso()))[0]).toMatchObject({ minutes: 30, met: 4.5, caloriesBurned: 140 }))
     })
 
     it('leaves the entry unchanged on Cancel', async () => {

@@ -68,6 +68,8 @@ export interface VariantActivity extends ActivityBase {
   variants: Variant[]
   /** The variant selected at first; the first one if omitted. */
   defaultVariant?: string
+  /** The variant's MET is only a suggestion the user can change before saving (effort varies a lot, e.g. rests between sets). */
+  editableMet?: boolean
 }
 
 /** No MET: the user enters a name and the calories themselves (e.g. from a fitness tracker). */
@@ -170,6 +172,7 @@ export const activities: Activity[] = [
     id: 'weightLifting',
     label: 'Weight Lifting',
     kind: 'variants',
+    editableMet: true,
     variants: [
       { id: 'general', label: 'General (8–15 reps)', met: 3.5, code: '02054', description: 'Resistance (weight) training, multiple exercises, 8-15 reps at varied resistance' },
       { id: 'circuit', label: 'Circuit Training', met: 5.8, code: '02055', description: 'Resistance Training, circuit, reciprocal supersets, peripheral heart action training' },
