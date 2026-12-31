@@ -63,8 +63,8 @@ const smoothie: RecipeFood = {
   name: 'Smoothie',
   servings: 1,
   ingredients: [
-    { foodId: 'banana', amount: 1 },
-    { foodId: 'milk', amount: 1.5 },
+    { foodId: 'banana', amount: 1, unit: '' },
+    { foodId: 'milk', amount: 1.5, unit: 'cup' },
   ],
 }
 
@@ -211,6 +211,97 @@ describe('PantryPage', () => {
     expect(await foodRow('Smoothie')).toHaveTextContent('Recipe · 293 cal')
   })
 
+  describe('changing a unit that recipes use', () => {
+    const toast: RecipeFood = { id: 'toast', kind: 'recipe', name: 'PB toast', servings: 1, ingredients: [{ foodId: 'pb', amount: 2, unit: 'tbsp' }] }
+
+    async function changeServing(user: ReturnType<typeof userEvent.setup>, amount: string, unit: string) {
+      const size = await screen.findByRole('spinbutton', { name: /Serving size/ })
+      await user.clear(size)
+      await user.type(size, amount)
+      const unitBox = screen.getByRole('combobox', { name: 'Unit' })
+      await user.clear(unitBox)
+      await user.type(unitBox, unit)
+    }
+
+    it('converts recipes’ amounts when the new unit converts, keeping the unit they were written in', async () => {
+      const user = userEvent.setup()
+      await seed(peanutButter, toast)
+      renderAppAt('/pantry/pb')
+
+      await changeServing(user, '6', 'tsp')
+      expect(screen.queryByRole('heading', { name: 'Recipes to adjust' })).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+
+      // 2 tbsp is still one serving.
+      expect(await foodRow('PB toast')).toHaveTextContent('Recipe · 190 cal')
+      expect((await listFoods()).find((food) => food.id === 'toast')).toEqual(toast)
+    })
+
+    it('asks for new amounts before saving when the new unit doesn’t convert', async () => {
+      const user = userEvent.setup()
+      await seed(peanutButter, toast)
+      renderAppAt('/pantry/pb')
+
+      await changeServing(user, '32', 'g')
+      const section = screen.getByRole('region', { name: 'Recipes to adjust' })
+      const amount = within(section).getByRole('spinbutton', { name: 'PB toast' })
+      expect(within(section).getByText('Was 2 tbsp')).toBeInTheDocument()
+      const save = screen.getByRole('button', { name: 'Save' })
+      expect(save).toBeDisabled()
+
+      await user.type(amount, '32')
+      await user.click(save)
+
+      expect(await foodRow('PB toast')).toHaveTextContent('Recipe · 190 cal')
+      const saved = await listFoods()
+      expect(saved.find((food) => food.id === 'pb')).toMatchObject({ servingAmount: 32, servingUnit: 'g' })
+      expect(saved.find((food) => food.id === 'toast')).toEqual({ ...toast, ingredients: [{ foodId: 'pb', amount: 32, unit: 'g' }] })
+    })
+
+    it('asks again after switching to another unit that doesn’t convert', async () => {
+      const user = userEvent.setup()
+      await seed(peanutButter, toast)
+      renderAppAt('/pantry/pb')
+
+      await changeServing(user, '32', 'g')
+      await user.type(screen.getByRole('spinbutton', { name: 'PB toast' }), '32')
+      await changeServing(user, '1', 'scoop')
+
+      expect(screen.getByRole('spinbutton', { name: 'PB toast' })).toHaveValue(null)
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    })
+
+    it('asks how many servings recipes use when a recipe they use changes its number of servings', async () => {
+      const user = userEvent.setup()
+      const breakfast: RecipeFood = {
+        id: 'breakfast',
+        kind: 'recipe',
+        name: 'Breakfast',
+        servings: 1,
+        ingredients: [{ foodId: 'smoothie', amount: 1, unit: 'servings' }],
+      }
+      await seed(banana, milk, smoothie, breakfast)
+      renderAppAt('/pantry/smoothie')
+
+      const servings = await screen.findByRole('spinbutton', { name: /^Servings/ })
+      await user.clear(servings)
+      await user.type(servings, '2')
+      const section = screen.getByRole('region', { name: 'Recipes to adjust' })
+      expect(section).toHaveTextContent('This recipe will make 2 servings instead of 1')
+      expect(within(section).getByText('Was 1 of 1 servings')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+
+      await user.type(within(section).getByRole('spinbutton', { name: 'Breakfast' }), '2')
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+
+      expect(await foodRow('Breakfast')).toHaveTextContent('Recipe · 288 cal')
+      expect((await listFoods()).find((food) => food.id === 'breakfast')).toEqual({
+        ...breakfast,
+        ingredients: [{ foodId: 'smoothie', amount: 2, unit: 'servings' }],
+      })
+    })
+  })
+
   it('builds a recipe from other foods and totals its nutrition', async () => {
     const user = userEvent.setup()
     await seed(banana, milk, peanutButter, flax)
@@ -236,10 +327,10 @@ describe('PantryPage', () => {
       kind: 'recipe',
       servings: 1,
       ingredients: [
-        { foodId: 'banana', amount: 1 },
-        { foodId: 'milk', amount: 1.5 },
-        { foodId: 'pb', amount: 4 },
-        { foodId: 'flax', amount: 1 },
+        { foodId: 'banana', amount: 1, unit: '' },
+        { foodId: 'milk', amount: 1.5, unit: 'cup' },
+        { foodId: 'pb', amount: 4, unit: 'tbsp' },
+        { foodId: 'flax', amount: 1, unit: 'tbsp' },
       ],
     })
   })

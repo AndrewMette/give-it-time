@@ -52,7 +52,8 @@ describe('foods', () => {
         fatG: 0,
         fiberG: 0,
       },
-      { id: '2', kind: 'recipe', name: 'Snack', servings: 1, ingredients: [{ foodId: '1', amount: 1 }] },
+      // Ingredients saved before units were recorded are in their food's unit.
+      { id: '2', kind: 'recipe', name: 'Snack', servings: 1, ingredients: [{ foodId: '1', amount: 1, unit: '' }] },
     ])
   })
   it('gives foods saved before carbs and fat existed zero of each, keeping protein and fiber', async () => {
@@ -68,5 +69,29 @@ describe('foods', () => {
     v4.close()
 
     expect(await listFoods()).toEqual([{ ...banana, carbsG: 0, fatG: 0 }])
+  })
+  it('gives recipe ingredients saved before units were recorded their food’s unit', async () => {
+    // Recreate the version 8 schema with recipes whose ingredients have no unit.
+    const v8 = await openDB(DB_NAME, 8, {
+      upgrade(db) {
+        db.createObjectStore('weightEntries', { keyPath: 'id' }).createIndex('byDate', 'date')
+        db.createObjectStore('settings')
+        db.createObjectStore('foods', { keyPath: 'id' })
+        db.createObjectStore('foodLog', { keyPath: 'id' }).createIndex('byDate', 'date')
+        db.createObjectStore('exerciseLog', { keyPath: 'id' }).createIndex('byDate', 'date')
+        db.createObjectStore('profile')
+      },
+    })
+    const oil: BasicFood = { ...basic('oil', 'Oil'), servingUnit: 'tbsp' }
+    await v8.put('foods', oil)
+    await v8.put('foods', { id: 'dressing', kind: 'recipe', name: 'Dressing', servings: 4, ingredients: [{ foodId: 'oil', amount: 2 }] })
+    await v8.put('foods', { id: 'bowl', kind: 'recipe', name: 'Bowl', servings: 1, ingredients: [{ foodId: 'dressing', amount: 1 }] })
+    v8.close()
+
+    expect(await listFoods()).toEqual([
+      { id: 'bowl', kind: 'recipe', name: 'Bowl', servings: 1, ingredients: [{ foodId: 'dressing', amount: 1, unit: 'servings' }] },
+      { id: 'dressing', kind: 'recipe', name: 'Dressing', servings: 4, ingredients: [{ foodId: 'oil', amount: 2, unit: 'tbsp' }] },
+      oil,
+    ])
   })
 })

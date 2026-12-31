@@ -20,19 +20,23 @@ import {
   formatMacros,
   indexFoods,
   ingredientNutrients,
+  ingredientUnit,
   noNutrients,
   scaleNutrients,
-  unitLabel,
 } from '../../foods/nutrition'
 import { trackedMacros } from '../../foods/macros'
 import { useSettings } from '../../settings/SettingsContext'
 import { useSave } from '../useSave'
+import RecipeAdjustmentFields from './RecipeAdjustmentFields'
+import { useRecipeAdjustments } from './useRecipeAdjustments'
 import type { Nutrients } from '../../db/db'
 
 interface IngredientRow {
   key: string
   foodId: string | null
   amount: string
+  /** The ingredient's unit: what it was saved with, or the picked food's own unit. */
+  unit: string
 }
 
 interface RecipeFormProps {
@@ -40,18 +44,19 @@ interface RecipeFormProps {
   recipe?: RecipeFood
   /** Every saved food, used to pick ingredients and calculate calories. */
   foods: Food[]
-  onSave: (recipe: RecipeFood) => Promise<void>
+  /** Saves the recipe, and any recipes whose servings of it were adjusted for a change in its number of servings. */
+  onSave: (recipe: RecipeFood, adjustedRecipes: RecipeFood[]) => Promise<void>
 }
 
 function toRow(ingredient?: Ingredient): IngredientRow {
-  return { key: crypto.randomUUID(), foodId: ingredient?.foodId ?? null, amount: ingredient ? String(ingredient.amount) : '' }
+  return { key: crypto.randomUUID(), foodId: ingredient?.foodId ?? null, amount: ingredient ? String(ingredient.amount) : '', unit: ingredient?.unit ?? '' }
 }
 
 /** Returns the row as an ingredient, or undefined if it isn't complete and valid yet. */
 function toIngredient(row: IngredientRow): Ingredient | undefined {
   const amount = Number(row.amount)
   if (!row.foodId || row.amount.trim() === '' || !(amount > 0)) return undefined
-  return { foodId: row.foodId, amount }
+  return { foodId: row.foodId, amount, unit: row.unit }
 }
 
 export default function RecipeForm({ recipe, foods, onSave }: RecipeFormProps) {
@@ -73,7 +78,10 @@ export default function RecipeForm({ recipe, foods, onSave }: RecipeFormProps) {
   const ingredients = rows.map(toIngredient)
   const servingsValue = Number(servings)
   const servingsValid = servings.trim() !== '' && servingsValue > 0
-  const isValid = name.trim() !== '' && servingsValid && ingredients.every((ingredient) => ingredient !== undefined)
+  // A new number of servings changes what a serving is, so recipes using this one need their amounts first.
+  const changed = recipe && servingsValid ? { ...recipe, servings: servingsValue } : undefined
+  const adjustments = useRecipeAdjustments(changed, foods)
+  const isValid = name.trim() !== '' && servingsValid && ingredients.every((ingredient) => ingredient !== undefined) && adjustments.valid
   const total = ingredients.reduce(
     (sum, ingredient) => (ingredient ? addNutrients(sum, ingredientNutrients(ingredient, foodsById)) : sum),
     noNutrients,
@@ -96,7 +104,7 @@ export default function RecipeForm({ recipe, foods, onSave }: RecipeFormProps) {
         name: name.trim(),
         servings: servingsValue,
         ingredients: ingredients as Ingredient[],
-      }),
+      }, adjustments.adjustedRecipes()),
     )
   }
 
@@ -130,7 +138,7 @@ export default function RecipeForm({ recipe, foods, onSave }: RecipeFormProps) {
                 <Autocomplete
                   options={candidates}
                   value={food ?? null}
-                  onChange={(_, selected) => updateRow(row.key, { foodId: selected?.id ?? null })}
+                  onChange={(_, selected) => updateRow(row.key, { foodId: selected?.id ?? null, unit: selected ? ingredientUnit(selected) : '' })}
                   getOptionLabel={(option) => option.name}
                   getOptionKey={(option) => option.id}
                   isOptionEqualToValue={(option, value) => option.id === value.id}
@@ -159,7 +167,7 @@ export default function RecipeForm({ recipe, foods, onSave }: RecipeFormProps) {
                   onChange={(event) => updateRow(row.key, { amount: event.target.value })}
                   slotProps={{
                     htmlInput: { inputMode: 'decimal', min: 0, step: 'any' },
-                    input: food && { endAdornment: <InputAdornment position="end">{unitLabel(food)}</InputAdornment> },
+                    input: food && { endAdornment: <InputAdornment position="end">{row.unit || 'each'}</InputAdornment> },
                   }}
                   sx={{ flex: 1 }}
                 />
@@ -187,6 +195,7 @@ export default function RecipeForm({ recipe, foods, onSave }: RecipeFormProps) {
         )}
       </Stack>
 
+      {recipe && changed && <RecipeAdjustmentFields changed={changed} previous={recipe} adjustments={adjustments} />}
       {saveError && <Alert severity="error">{saveError}</Alert>}
       <Stack direction="row" spacing={2}>
         <Button component={Link} to="/pantry" variant="outlined" size="large" sx={{ flex: 1 }}>

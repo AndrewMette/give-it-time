@@ -1,5 +1,6 @@
 import type { Food, Ingredient, Nutrients, RecipeFood } from '../db/db'
 import type { MacroDefinition } from './macros'
+import { unitConversion } from './servingUnits'
 
 export type FoodsById = ReadonlyMap<string, Food>
 
@@ -44,11 +45,23 @@ export function nutrientsPerServing(food: Food, foodsById: FoodsById, visiting =
   return scaleNutrients(total, 1 / food.servings)
 }
 
-/** Nutrition contributed by one ingredient line. Unknown foods count as nothing. */
+/** Nutrition contributed by one ingredient line. Unknown foods, and units that don't convert to the food's, count as nothing. */
 export function ingredientNutrients(ingredient: Ingredient, foodsById: FoodsById, visiting = new Set<string>()): Nutrients {
   const food = foodsById.get(ingredient.foodId)
-  if (!food) return noNutrients
-  return scaleNutrients(nutrientsPerServing(food, foodsById, visiting), ingredient.amount / servingAmount(food))
+  const amount = food && amountInFoodUnits(ingredient, food)
+  if (!food || amount === undefined) return noNutrients
+  return scaleNutrients(nutrientsPerServing(food, foodsById, visiting), amount / servingAmount(food))
+}
+
+/** The unit a new ingredient of this food is measured in: its serving unit ("" for the food itself), or servings for a recipe. */
+export function ingredientUnit(food: Food): string {
+  return food.kind === 'recipe' ? 'servings' : food.servingUnit
+}
+
+/** An ingredient's amount in its food's current unit (e.g. 6 for 2 tbsp of a food measured in tsp), or undefined if it doesn't convert. */
+export function amountInFoodUnits(ingredient: Ingredient, food: Food): number | undefined {
+  const factor = unitConversion(ingredient.unit, ingredientUnit(food))
+  return factor === undefined ? undefined : ingredient.amount * factor
 }
 
 /** The word shown after an amount of this food, e.g. "cup", "each", or "servings". */
@@ -63,10 +76,10 @@ export function describeServing(food: Food): string {
   return `${food.servingAmount} ${food.servingUnit || 'each'}`
 }
 
-/** Describes an amount of a food, e.g. "1.5 cup", "2 each", "1 serving" or "2 servings". */
+/** Describes an amount of a food, e.g. "1.5 cup", "2 each", "1 serving" or "2 servings". A blank unit is "each". */
 export function formatAmount(amount: number, unit: string): string {
   const rounded = Math.round(amount * 100) / 100
-  return `${rounded} ${unit === 'servings' && rounded === 1 ? 'serving' : unit}`
+  return `${rounded} ${unit === 'servings' && rounded === 1 ? 'serving' : unit || 'each'}`
 }
 
 export function formatCalories(calories: number): string {

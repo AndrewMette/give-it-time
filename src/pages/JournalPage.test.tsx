@@ -42,8 +42,8 @@ const snack: RecipeFood = {
   name: 'PB banana',
   servings: 2,
   ingredients: [
-    { foodId: 'banana', amount: 2 },
-    { foodId: 'pb', amount: 2 },
+    { foodId: 'banana', amount: 2, unit: '' },
+    { foodId: 'pb', amount: 2, unit: 'tbsp' },
   ],
 }
 

@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router'
 import BasicFoodForm from '../components/foods/BasicFoodForm'
 import RecipeForm from '../components/foods/RecipeForm'
 import LoadProblem from '../components/LoadProblem'
-import type { Food } from '../db/db'
+import type { Food, RecipeFood } from '../db/db'
 import { saveFood } from '../db/foods'
 import { useFoods } from '../foods/useFoods'
 
@@ -34,8 +34,8 @@ export default function FoodEditorPage({ kind = 'basic' }: FoodEditorPageProps) 
   const editorKind = existing?.kind ?? kind
   const title = `${existing ? 'Edit' : 'New'} ${editorKind === 'recipe' ? 'recipe' : 'food'}`
 
-  async function handleSave(food: Food) {
-    await saveFood(food)
+  async function handleSave(food: Food, adjustedRecipes: RecipeFood[]) {
+    await saveFood(food, adjustedRecipes)
     navigate('/pantry')
   }
 
@@ -47,7 +47,7 @@ export default function FoodEditorPage({ kind = 'basic' }: FoodEditorPageProps) 
       {editorKind === 'recipe' ? (
         <RecipeForm recipe={existing?.kind === 'recipe' ? existing : undefined} foods={foods} onSave={handleSave} />
       ) : (
-        <BasicFoodForm food={existing?.kind === 'basic' ? existing : undefined} onSave={handleSave} />
+        <BasicFoodForm food={existing?.kind === 'basic' ? existing : undefined} foods={foods} onSave={handleSave} />
       )}
     </Stack>
   )

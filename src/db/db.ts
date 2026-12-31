@@ -3,7 +3,7 @@ import type { ActivityId } from '../exercises/activities'
 import type { UnitSystem } from '../units'
 
 export const DB_NAME = 'give-it-time'
-export const DB_VERSION = 8
+export const DB_VERSION = 9
 
 /** An ISO calendar date, e.g. "2026-12-22". */
 export type IsoDate = string
@@ -84,8 +84,14 @@ export interface BasicFood extends Nutrients {
 
 export interface Ingredient {
   foodId: string
-  /** How much of the ingredient, in its serving unit (or in servings, for a recipe). */
+  /** How much of the ingredient, in `unit`. */
   amount: number
+  /**
+   * The unit the recipe measures it in: the food's serving unit when it was added ("" for the food itself), or
+   * "servings" for a recipe. Kept when the food's unit changes to one it converts to (tbsp → tsp), so the recipe
+   * still reads as written; nutrition converts it (see `amountInFoodUnits`).
+   */
+  unit: string
 }
 
 /** A food made of other foods. Its nutrition is always calculated from its ingredients. */
@@ -273,6 +279,17 @@ export function getDb(): Promise<IDBPDatabase<GiveItTimeDB>> {
       }
       if (oldVersion < 8) {
         db.createObjectStore('profile')
+      }
+      if (oldVersion < 9 && db.objectStoreNames.contains('foods')) {
+        // Recipe ingredients now record their unit; ones saved before then are in their food's unit.
+        const store = transaction.objectStore('foods')
+        const foods = await store.getAll()
+        const units = new Map(foods.map((food) => [food.id, food.kind === 'basic' ? food.servingUnit : 'servings']))
+        for (const food of foods) {
+          if (food.kind === 'recipe') {
+            await store.put({ ...food, ingredients: food.ingredients.map((ingredient) => ({ ...ingredient, unit: units.get(ingredient.foodId) ?? '' })) })
+          }
+        }
       }
     },
   })

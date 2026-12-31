@@ -24,6 +24,7 @@ import {
   formatMacros,
   indexFoods,
   ingredientNutrients,
+  ingredientUnit,
   scaleNutrients,
   unitLabel,
 } from '../foods/nutrition'
@@ -103,7 +104,7 @@ function LogFoodForm({ foods, entry }: { foods: Food[]; entry?: FoodLogEntry }) 
     ? undefined
     : logged
       ? scaleNutrients(logged, amountValue / logged.amount)
-      : food && ingredientNutrients({ foodId: food.id, amount: amountValue }, foodsById)
+      : food && ingredientNutrients({ foodId: food.id, amount: amountValue, unit: ingredientUnit(food) }, foodsById)
 
   const isValid =
     amountUnit !== undefined

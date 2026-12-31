@@ -6,10 +6,12 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import type { BasicFood, Macro } from '../../db/db'
+import type { BasicFood, Food, Macro, RecipeFood } from '../../db/db'
 import { trackedMacros } from '../../foods/macros'
 import { useSettings } from '../../settings/SettingsContext'
 import MacroFields from './MacroFields'
+import RecipeAdjustmentFields from './RecipeAdjustmentFields'
+import { useRecipeAdjustments } from './useRecipeAdjustments'
 import { useSave } from '../useSave'
 import { initialMacroValues, macroValuesValid } from './macroValues'
 
@@ -18,10 +20,13 @@ const UNIT_SUGGESTIONS = ['g', 'oz', 'cup', 'tbsp', 'tsp', 'ml', 'fl oz', 'slice
 interface BasicFoodFormProps {
   /** The food to edit; omit to create a new one. */
   food?: BasicFood
-  onSave: (food: BasicFood) => Promise<void>
+  /** Every saved food, to find recipes that use this one. */
+  foods: Food[]
+  /** Saves the food, and any recipes whose amounts of it were adjusted for a change of unit. */
+  onSave: (food: BasicFood, adjustedRecipes: RecipeFood[]) => Promise<void>
 }
 
-export default function BasicFoodForm({ food, onSave }: BasicFoodFormProps) {
+export default function BasicFoodForm({ food, foods, onSave }: BasicFoodFormProps) {
   const [name, setName] = useState(food?.name ?? '')
   const [servingAmount, setServingAmount] = useState(String(food?.servingAmount ?? 1))
   const [servingUnit, setServingUnit] = useState(food?.servingUnit ?? '')
@@ -29,6 +34,8 @@ export default function BasicFoodForm({ food, onSave }: BasicFoodFormProps) {
   const [macroValues, setMacroValues] = useState(() => initialMacroValues(food))
   const { saving, error: saveError, save } = useSave()
   const macros = trackedMacros(useSettings().settings)
+  // A new unit that recipes' amounts can't be converted to needs those amounts first.
+  const adjustments = useRecipeAdjustments(food && { ...food, servingUnit: servingUnit.trim() }, foods)
 
   const amountValue = Number(servingAmount)
   const isValid =
@@ -37,7 +44,8 @@ export default function BasicFoodForm({ food, onSave }: BasicFoodFormProps) {
     amountValue > 0 &&
     calories.trim() !== '' &&
     Number(calories) >= 0 &&
-    macroValuesValid(macroValues, macros)
+    macroValuesValid(macroValues, macros) &&
+    adjustments.valid
 
   /** Tracked macros come from the form (blank = 0); untracked ones keep whatever the food already had. */
   function macroValueToSave(key: Macro): number {
@@ -60,7 +68,7 @@ export default function BasicFoodForm({ food, onSave }: BasicFoodFormProps) {
         carbsG: macroValueToSave('carbsG'),
         fatG: macroValueToSave('fatG'),
         fiberG: macroValueToSave('fiberG'),
-      }),
+      }, adjustments.adjustedRecipes()),
     )
   }
 
@@ -104,6 +112,7 @@ export default function BasicFoodForm({ food, onSave }: BasicFoodFormProps) {
         values={macroValues}
         onChange={(key, value) => setMacroValues((current) => ({ ...current, [key]: value }))}
       />
+      {food && <RecipeAdjustmentFields changed={{ ...food, servingUnit: servingUnit.trim() }} previous={food} adjustments={adjustments} />}
       {saveError && <Alert severity="error">{saveError}</Alert>}
       <Stack direction="row" spacing={2}>
         <Button component={Link} to="/pantry" variant="outlined" size="large" sx={{ flex: 1 }}>

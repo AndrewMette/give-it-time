@@ -1,4 +1,4 @@
-import { getDb, type Food } from './db'
+import { getDb, type Food, type RecipeFood } from './db'
 
 /** Returns all foods sorted by name. */
 export async function listFoods(): Promise<Food[]> {
@@ -7,9 +7,11 @@ export async function listFoods(): Promise<Food[]> {
   return foods.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
 }
 
-export async function saveFood(food: Food): Promise<void> {
+/** Saves a food, along with any recipes whose amounts of it were adjusted for the change, all or nothing. */
+export async function saveFood(food: Food, adjustedRecipes: RecipeFood[] = []): Promise<void> {
   const db = await getDb()
-  await db.put('foods', food)
+  const transaction = db.transaction('foods', 'readwrite')
+  await Promise.all([...[food, ...adjustedRecipes].map((saved) => transaction.store.put(saved)), transaction.done])
 }
 
 export async function deleteFood(id: string): Promise<void> {

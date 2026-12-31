@@ -3,7 +3,7 @@ import { MAX_AGE_YEARS, MAX_HEIGHT_CM, MIN_HEIGHT_CM } from '../components/profi
 import { addDays, isIsoDate, todayIso } from '../dates'
 import { activities } from '../exercises/activities'
 import { macroDefinitions } from '../foods/macros'
-import { nutrientKeys } from '../foods/nutrition'
+import { amountInFoodUnits, nutrientKeys } from '../foods/nutrition'
 import type { UnitSystem } from '../units'
 import { DB_VERSION, getDb, type Food, type GiveItTimeDB, type IsoDate, type Settings, type Sex, type PatternChart, type PatternLine, type PatternRange } from './db'
 import { PROFILE_KEY } from './profile'
@@ -97,7 +97,14 @@ function isRecipe(value: Record<string, unknown>) {
   return (
     isPositive(value.servings) &&
     Array.isArray(value.ingredients) &&
-    value.ingredients.every((ingredient: unknown) => isObject(ingredient) && isText(ingredient.foodId) && isPositive(ingredient.amount))
+    value.ingredients.every(
+      (ingredient: unknown) =>
+        isObject(ingredient) &&
+        isText(ingredient.foodId) &&
+        isPositive(ingredient.amount) &&
+        // Backups from before units were recorded have none; `migrate` adds them.
+        optional(ingredient.unit, (unit) => typeof unit === 'string'),
+    )
   )
 }
 
@@ -175,22 +182,43 @@ const validators: Record<(typeof backupStores)[number], (record: BackupRecord) =
   },
 }
 
-/** Whether every recipe's ingredients are foods in the backup (the app never lets a food used by a recipe be deleted). */
-function ingredientsExist(foods: BackupRecord[]): boolean {
-  const ids = new Set(foods.map(({ value }) => (value as Food).id))
+/**
+ * Whether every recipe's ingredients are foods in the backup (the app never lets a food used by a recipe be deleted),
+ * in a unit that converts to the food's (the app asks for new amounts before saving a food whose unit doesn't).
+ */
+function ingredientsValid(foods: BackupRecord[]): boolean {
+  const byId = new Map(foods.map(({ value }) => [(value as Food).id, value as Food]))
   return foods.every(({ value }) => {
     const food = value as Food
-    return food.kind === 'basic' || food.ingredients.every((ingredient) => ids.has(ingredient.foodId))
+    return (
+      food.kind === 'basic' ||
+      food.ingredients.every((ingredient) => {
+        const ingredientFood = byId.get(ingredient.foodId)
+        return ingredientFood !== undefined && typeof ingredient.unit === 'string' && amountInFoodUnits(ingredient, ingredientFood) !== undefined
+      })
+    )
   })
 }
 
 /**
  * Brings records from an older `dbVersion` up to the current shape, like `upgrade` in db.ts does for
- * stored data. Backups started at FIRST_BACKUP_VERSION, so there's nothing to do yet. When DB_VERSION is bumped
- * with a change to existing records, add the same change here for older backups.
+ * stored data. When DB_VERSION is bumped with a change to existing records, add the same change here for older backups.
  */
 function migrate(backup: Backup): Backup {
-  return backup
+  let { foods } = backup.stores
+  if (backup.dbVersion < 9) {
+    // Recipe ingredients now record their unit; ones saved before then are in their food's unit.
+    const units = new Map(foods.map(({ value }) => {
+      const food = value as Food
+      return [food.id, food.kind === 'basic' ? food.servingUnit : 'servings']
+    }))
+    foods = foods.map((record) => {
+      const food = record.value as Food
+      if (food.kind === 'basic') return record
+      return { ...record, value: { ...food, ingredients: food.ingredients.map((ingredient) => ({ ...ingredient, unit: units.get(ingredient.foodId) ?? '' })) } }
+    })
+  }
+  return { ...backup, dbVersion: DB_VERSION, stores: { ...backup.stores, foods } }
 }
 
 /** Parses and checks a backup file's text. Throws a BackupError with a message for the user if it can't be imported. */
@@ -234,8 +262,9 @@ export function parseBackup(text: string): Backup {
       ]
     }),
   ) as Backup['stores']
-  if (!ingredientsExist(checked.foods)) throw damaged()
-  return migrate({ format: BACKUP_FORMAT, dbVersion: data.dbVersion, exportedAt: data.exportedAt, stores: checked })
+  const backup = migrate({ format: BACKUP_FORMAT, dbVersion: data.dbVersion, exportedAt: data.exportedAt, stores: checked })
+  if (!ingredientsValid(backup.stores.foods)) throw damaged()
+  return backup
 }
 
 /** How many records of each kind a backup holds, for confirming an import. */

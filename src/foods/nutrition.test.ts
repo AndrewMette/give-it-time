@@ -65,10 +65,10 @@ const smoothie: RecipeFood = {
   name: 'Smoothie',
   servings: 1,
   ingredients: [
-    { foodId: 'banana', amount: 1 },
-    { foodId: 'milk', amount: 1.5 },
-    { foodId: 'pb', amount: 4 },
-    { foodId: 'flax', amount: 1 },
+    { foodId: 'banana', amount: 1, unit: '' },
+    { foodId: 'milk', amount: 1.5, unit: 'cup' },
+    { foodId: 'pb', amount: 4, unit: 'tbsp' },
+    { foodId: 'flax', amount: 1, unit: 'tbsp' },
   ],
 }
 const foods: Food[] = [banana, milk, peanutButter, flax, smoothie]
@@ -76,19 +76,25 @@ const byId = indexFoods(foods)
 
 describe('nutrition', () => {
   it('scales an ingredient by its serving size', () => {
-    const milkNutrients = ingredientNutrients({ foodId: 'milk', amount: 1.5 }, byId)
+    const milkNutrients = ingredientNutrients({ foodId: 'milk', amount: 1.5, unit: 'cup' }, byId)
     expect(milkNutrients.calories).toBe(183)
     expect(milkNutrients.proteinG).toBeCloseTo(12.15)
     expect(milkNutrients.carbsG).toBe(18)
     expect(milkNutrients.fatG).toBeCloseTo(7.2)
     expect(milkNutrients.fiberG).toBe(0)
-    expect(ingredientNutrients({ foodId: 'pb', amount: 4 }, byId)).toEqual({
+    expect(ingredientNutrients({ foodId: 'pb', amount: 4, unit: 'tbsp' }, byId)).toEqual({
       calories: 380,
       proteinG: 14,
       carbsG: 14,
       fatG: 32,
       fiberG: 4,
     })
+  })
+
+  it('converts an ingredient’s unit to its food’s, and counts one that doesn’t convert as nothing', () => {
+    // Peanut butter is 190 cal per 2 tbsp; 6 tsp is 2 tbsp.
+    expect(ingredientNutrients({ foodId: 'pb', amount: 6, unit: 'tsp' }, byId).calories).toBeCloseTo(190)
+    expect(ingredientNutrients({ foodId: 'pb', amount: 32, unit: 'g' }, byId).calories).toBe(0)
   })
 
   it('sums a recipe from its ingredients', () => {
@@ -114,24 +120,24 @@ describe('nutrition', () => {
       name: 'Breakfast',
       servings: 1,
       ingredients: [
-        { foodId: 'smoothie', amount: 0.5 },
-        { foodId: 'banana', amount: 1 },
+        { foodId: 'smoothie', amount: 0.5, unit: 'servings' },
+        { foodId: 'banana', amount: 1, unit: '' },
       ],
     }
     expect(nutrientsPerServing(breakfast, indexFoods([...foods, breakfast])).calories).toBe(705 / 2 + 105)
   })
 
   it('counts missing ingredients as nothing and survives cycles', () => {
-    const a: RecipeFood = { id: 'a', kind: 'recipe', name: 'A', servings: 1, ingredients: [{ foodId: 'b', amount: 1 }] }
+    const a: RecipeFood = { id: 'a', kind: 'recipe', name: 'A', servings: 1, ingredients: [{ foodId: 'b', amount: 1, unit: 'servings' }] }
     const b: RecipeFood = {
       id: 'b',
       kind: 'recipe',
       name: 'B',
       servings: 1,
       ingredients: [
-        { foodId: 'a', amount: 1 },
-        { foodId: 'banana', amount: 1 },
-        { foodId: 'gone', amount: 1 },
+        { foodId: 'a', amount: 1, unit: 'servings' },
+        { foodId: 'banana', amount: 1, unit: '' },
+        { foodId: 'gone', amount: 1, unit: 'servings' },
       ],
     }
     expect(nutrientsPerServing(a, indexFoods([a, b, banana]))).toEqual({
@@ -187,7 +193,7 @@ describe('canBeIngredientOf', () => {
       kind: 'recipe',
       name: 'Breakfast',
       servings: 1,
-      ingredients: [{ foodId: 'smoothie', amount: 1 }],
+      ingredients: [{ foodId: 'smoothie', amount: 1, unit: 'servings' }],
     }
     const all = indexFoods([...foods, breakfast])
     expect(canBeIngredientOf(banana, 'smoothie', all)).toBe(true)

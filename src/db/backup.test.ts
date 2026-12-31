@@ -99,11 +99,23 @@ describe('parseBackup', () => {
     JSON.stringify({ ...valid(), stores: { ...valid().stores, ...stores } })
   const records = (...values: Record<string, unknown>[]) => values.map((value) => ({ key: value.id as string, value }))
 
+  it('gives ingredients in a backup from before units were recorded their food’s unit', () => {
+    const dressing = { id: 'dressing', kind: 'recipe', name: 'Dressing', servings: 4, ingredients: [{ foodId: 'oil', amount: 2 }] }
+    const bowl = { id: 'bowl', kind: 'recipe', name: 'Bowl', servings: 1, ingredients: [{ foodId: 'dressing', amount: 1 }] }
+    const backup = parseBackup(JSON.stringify({ ...JSON.parse(withRecords({ foods: records(oil, dressing, bowl) })), dbVersion: 8 }))
+    expect(backup.dbVersion).toBe(DB_VERSION)
+    expect(backup.stores.foods.map(({ value }) => value)).toEqual([
+      oil,
+      { ...dressing, ingredients: [{ foodId: 'oil', amount: 2, unit: 'tbsp' }] },
+      { ...bowl, ingredients: [{ foodId: 'dressing', amount: 1, unit: 'servings' }] },
+    ])
+  })
+
   it('accepts records that pass every check', () => {
     const backup = parseBackup(
       withRecords({
         weightEntries: records({ id: '2026-12-20', date: '2026-12-20', weightKg: 82 }),
-        foods: records(oil, { id: 'dressing', kind: 'recipe', name: 'Dressing', servings: 4, ingredients: [{ foodId: 'oil', amount: 2 }] }),
+        foods: records(oil, { id: 'dressing', kind: 'recipe', name: 'Dressing', servings: 4, ingredients: [{ foodId: 'oil', amount: 2, unit: 'tbsp' }] }),
         foodLog: records(latte, { ...latte, id: 'f2', foodId: 'oil', amount: 1, unit: 'tbsp' }),
         exerciseLog: records(walk, tennis),
         profile: [{ key: 'me', value: me }],
@@ -120,7 +132,9 @@ describe('parseBackup', () => {
     ['a food with no name', { foods: records({ ...oil, name: ' ' }) }],
     ['a recipe without ingredients', { foods: records({ id: 'r', kind: 'recipe', name: 'Dressing', servings: 4 }) }],
     ['a recipe of 0 servings', { foods: records(oil, { id: 'r', kind: 'recipe', name: 'Dressing', servings: 0, ingredients: [] }) }],
-    ['a recipe using a food that isn’t there', { foods: records({ id: 'r', kind: 'recipe', name: 'Dressing', servings: 4, ingredients: [{ foodId: 'oil', amount: 2 }] }) }],
+    ['an ingredient in a unit that doesn’t convert to its food’s', { foods: records(oil, { id: 'r', kind: 'recipe', name: 'Dressing', servings: 4, ingredients: [{ foodId: 'oil', amount: 2, unit: 'g' }] }) }],
+    ['an ingredient without a unit', { foods: records(oil, { id: 'r', kind: 'recipe', name: 'Dressing', servings: 4, ingredients: [{ foodId: 'oil', amount: 2 }] }) }],
+    ['a recipe using a food that isn’t there', { foods: records({ id: 'r', kind: 'recipe', name: 'Dressing', servings: 4, ingredients: [{ foodId: 'oil', amount: 2, unit: 'tbsp' }] }) }],
     ['a logged food missing a macro', { foodLog: records({ ...latte, proteinG: undefined }) }],
     ['a logged food with a text amount', { foodLog: records({ ...latte, foodId: 'oil', amount: '1', unit: 'tbsp' }) }],
     ['an exercise the app doesn’t know', { exerciseLog: records({ ...walk, activity: 'rowing' }) }],
