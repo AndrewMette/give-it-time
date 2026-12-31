@@ -43,16 +43,17 @@ describe('backups', () => {
     expect((await listFoodLogEntries('2026-12-20')).map((entry) => entry.name)).toEqual(['Latte'])
     expect((await listExerciseLogEntries('2026-12-20')).map((entry) => entry.label)).toEqual(['Tennis'])
     expect(await loadProfile()).toEqual({ heightCm: 180, birthDate: '1990-05-14', sex: 'male' })
-    expect((await loadSettings()).unitSystem).toBe('metric')
+    expect(await loadSettings()).toMatchObject({ unitSystem: 'metric', lastBackupAt: Date.parse('2026-12-28T15:00:00Z') })
   })
 
   it('import an empty backup as no data at all', async () => {
-    const empty = parseBackup(JSON.stringify(await exportBackup()))
+    const empty = parseBackup(JSON.stringify(await exportBackup(new Date('2026-12-28T15:00:00Z'))))
     await seed()
     await importBackup(empty)
     expect(await listWeightEntries()).toEqual([])
     expect(await loadProfile()).toBeUndefined()
-    expect(await loadSettings()).toEqual(defaultSettings)
+    // Default settings, apart from when that backup was made.
+    expect(await loadSettings()).toEqual({ ...defaultSettings, lastBackupAt: Date.parse('2026-12-28T15:00:00Z') })
   })
 })
 
@@ -155,6 +156,6 @@ describe('parseBackup', () => {
     )
     expect(backup.stores.settings).toEqual([{ key: 'app', value: { unitSystem: 'metric' } }])
     await importBackup(backup)
-    expect(await loadSettings()).toEqual({ ...defaultSettings, unitSystem: 'metric' })
+    expect(await loadSettings()).toEqual({ ...defaultSettings, unitSystem: 'metric', lastBackupAt: Date.parse(valid().exportedAt) })
   })
 })

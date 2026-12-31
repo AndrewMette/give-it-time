@@ -9,6 +9,7 @@ export const defaultSettings: Settings = {
   patternChart: 'weightAndCalories',
   hiddenPatternLines: [],
   patternRange: '3m',
+  lastBackupAt: null,
 }
 
 /**

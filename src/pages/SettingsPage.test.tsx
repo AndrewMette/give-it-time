@@ -8,7 +8,7 @@ import { listFoods, saveFood } from '../db/foods'
 import { loadProfile, saveProfile } from '../db/profile'
 import { defaultSettings, loadSettings, saveSettings } from '../db/settings'
 import { listWeightEntries, saveWeightEntry } from '../db/weightEntries'
-import { formatIsoDate, todayIso } from '../dates'
+import { daysBetween, formatIsoDate, todayIso } from '../dates'
 import { breakDb } from '../test/breakDb'
 import { renderAppAt } from '../test/renderWithRouter'
 import { resetDb } from '../test/resetDb'
@@ -215,14 +215,44 @@ describe('SettingsPage', () => {
         expect(this.download).toBe(`give-it-time-backup-${todayIso()}.json`)
       })
       renderAppAt('/settings')
+      expect(await screen.findByText('No backups yet')).toBeInTheDocument()
 
       await user.click(await screen.findByRole('button', { name: 'Export data' }))
 
       expect(await screen.findByText('Backup downloaded')).toBeInTheDocument()
+      expect(screen.getByText('Last backup: today')).toBeInTheDocument()
+      expect((await loadSettings()).lastBackupAt).not.toBeNull()
       expect(click).toHaveBeenCalledTimes(1)
       const backup = JSON.parse(await blobs[0].text())
       expect(backup.stores.weightEntries.map((record: { value: { weightKg: number } }) => record.value.weightKg)).toEqual([82])
       click.mockRestore()
+    })
+
+    it('doesn’t count a backup when the share sheet is closed without saving', async () => {
+      const user = userEvent.setup()
+      renderAppAt('/settings')
+      const exportButton = await screen.findByRole('button', { name: 'Export data' })
+      // A phone, after rendering so the theme doesn't pick up this stand-in for matchMedia.
+      const share = jest.fn().mockRejectedValue(new DOMException('Share canceled', 'AbortError'))
+      window.matchMedia = jest.fn().mockReturnValue({ matches: true })
+      Object.assign(navigator, { canShare: () => true, share })
+      try {
+        await user.click(exportButton)
+
+        await waitFor(() => expect(share).toHaveBeenCalled())
+        expect(screen.getByText('No backups yet')).toBeInTheDocument()
+        expect((await loadSettings()).lastBackupAt).toBeNull()
+      } finally {
+        delete (window as { matchMedia?: unknown }).matchMedia
+        delete (navigator as { canShare?: unknown }).canShare
+        delete (navigator as { share?: unknown }).share
+      }
+    })
+
+    it('says how long ago the last backup was', async () => {
+      await saveSettings({ ...defaultSettings, lastBackupAt: new Date(2026, 11, 8, 20).getTime() })
+      renderAppAt('/settings')
+      expect(await screen.findByText(`Last backup: ${daysBetween('2026-12-08', todayIso())} days ago`)).toBeInTheDocument()
     })
 
     it('replaces everything with an imported backup once confirmed', async () => {
@@ -244,6 +274,8 @@ describe('SettingsPage', () => {
       expect(screen.getByRole('radio', { name: 'Metric (kg, km, m, cm)' })).toBeChecked()
       expect(await screen.findByRole('button', { name: 'Female' })).toHaveAttribute('aria-pressed', 'true')
       expect((await listWeightEntries()).map((entry) => entry.date)).toEqual(['2026-12-01', '2026-12-15'])
+      // What's here now is that backup, so it counts as the last one.
+      expect(screen.getByText(`Last backup: ${daysBetween('2026-12-20', todayIso())} days ago`)).toBeInTheDocument()
     })
 
     it('keeps everything when the import is cancelled', async () => {

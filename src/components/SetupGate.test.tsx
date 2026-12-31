@@ -156,6 +156,40 @@ describe('profile', () => {
   })
 })
 
+describe('keeping the data', () => {
+  const persist = jest.fn(async () => true)
+  beforeEach(() => {
+    persist.mockClear()
+    Object.defineProperty(navigator, 'storage', { configurable: true, value: { persisted: async () => false, persist } })
+  })
+  afterEach(() => {
+    delete (navigator as { storage?: unknown }).storage
+  })
+
+  it('asks the browser to keep the data once setup is done', async () => {
+    const user = userEvent.setup()
+    await saveProfile(profile)
+    renderAppAt('/pantry', { requireSetup: true })
+
+    await user.type(await screen.findByRole('spinbutton', { name: /Current weight/ }), '180')
+    expect(persist).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(await screen.findByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
+    await waitFor(() => expect(persist).toHaveBeenCalledTimes(1))
+  })
+
+  it('doesn’t ask again once the browser keeps it', async () => {
+    Object.defineProperty(navigator, 'storage', { configurable: true, value: { persisted: async () => true, persist } })
+    await saveWeightEntry({ date: '2026-12-01', weightKg: 80 })
+    await saveProfile(profile)
+    renderAppAt('/pantry', { requireSetup: true })
+
+    expect(await screen.findByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
+    expect(persist).not.toHaveBeenCalled()
+  })
+})
+
 describe('importing a backup instead', () => {
   async function backupFile({ withProfile }: { withProfile: boolean }) {
     await saveSettings({ ...defaultSettings, unitSystem: 'metric' })

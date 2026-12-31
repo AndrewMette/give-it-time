@@ -2,8 +2,10 @@ import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
+import { daysBetween, toIsoDate } from '../../dates'
 import { exportBackup, type Backup } from '../../db/backup'
 import { useAttempt } from '../../errors/ErrorNoticeContext'
+import { useToday } from '../../logDate'
 import { useSettings } from '../../settings/SettingsContext'
 import AppSnackbar from '../AppSnackbar'
 import DeleteAllDataDialog from '../DeleteAllDataDialog'
@@ -16,9 +18,18 @@ interface DataSettingsProps {
   onDataReplaced: () => void
 }
 
+/** e.g. "Last backup: today", "Last backup: 23 days ago", or "No backups yet". */
+function lastBackupText(lastBackupAt: number | null, today: string): string {
+  if (lastBackupAt === null) return 'No backups yet'
+  const days = daysBetween(toIsoDate(new Date(lastBackupAt)), today)
+  if (days <= 0) return 'Last backup: today'
+  return `Last backup: ${days === 1 ? 'yesterday' : `${days} days ago`}`
+}
+
 /** Settings → Data: export a backup, import one (replacing everything), or delete everything. */
 export default function DataSettings({ onDataReplaced }: DataSettingsProps) {
-  const { deleteAllData, importData } = useSettings()
+  const { settings, updateSettings, deleteAllData, importData } = useSettings()
+  const today = useToday()
   const attempt = useAttempt()
   const [pendingImport, setPendingImport] = useState<Backup | null>(null)
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
@@ -32,7 +43,10 @@ export default function DataSettings({ onDataReplaced }: DataSettingsProps) {
 
   async function handleExport() {
     await attempt('export your data', async () => {
-      if ((await saveBackupFile(await exportBackup())) === 'downloaded') showNotice('Backup downloaded')
+      const result = await saveBackupFile(await exportBackup())
+      if (result === 'cancelled') return
+      await updateSettings({ lastBackupAt: Date.now() })
+      if (result === 'downloaded') showNotice('Backup downloaded')
     })
   }
 
@@ -68,6 +82,9 @@ export default function DataSettings({ onDataReplaced }: DataSettingsProps) {
         </Button>
         <ImportDataButton onBackup={async (backup) => setPendingImport(backup)}>Import data</ImportDataButton>
       </Stack>
+      <Typography variant="body2" color="text.secondary">
+        {lastBackupText(settings.lastBackupAt, today)}
+      </Typography>
       <Typography color="text.secondary" sx={{ pt: 2 }}>
         Deleting removes all weights, foods, recipes, logged food, exercises, your profile, and settings.
       </Typography>

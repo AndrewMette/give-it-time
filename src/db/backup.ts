@@ -87,6 +87,7 @@ const settingChecks: Record<keyof Settings, (value: unknown) => boolean> = {
   patternChart: oneOf(patternCharts),
   hiddenPatternLines: (value) => Array.isArray(value) && value.every(oneOf(patternLines)),
   patternRange: oneOf(patternRanges),
+  lastBackupAt: (value) => value === null || isPositive(value),
 }
 
 function isBasicFood(value: Record<string, unknown>) {
@@ -274,6 +275,10 @@ export function summarizeBackup(backup: Backup): Record<(typeof backupStores)[nu
 
 /** Replaces everything stored with a parsed backup's records, in one transaction: if anything fails, nothing changes. */
 export async function importBackup(backup: Backup): Promise<void> {
+  // What's on the device is then exactly what the backup holds, so that backup counts as the latest one.
+  const lastBackupAt = Date.parse(backup.exportedAt)
+  const settings = backup.stores.settings.length > 0 ? backup.stores.settings : [{ key: SETTINGS_KEY, value: {} }]
+  const stores = { ...backup.stores, settings: settings.map(({ key, value }) => ({ key, value: { ...(value as object), lastBackupAt } })) }
   const db = await getDb()
   const transaction = db.transaction(backupStores, 'readwrite')
   const writes = backupStores.flatMap((name) => {
@@ -282,7 +287,7 @@ export async function importBackup(backup: Backup): Promise<void> {
     const inline = store.keyPath !== null
     return [
       store.clear(),
-      ...backup.stores[name].map(({ key, value }) => (inline ? store.put(value as never) : store.put(value as never, key as string))),
+      ...stores[name].map(({ key, value }) => (inline ? store.put(value as never) : store.put(value as never, key as string))),
     ]
   })
   await Promise.all([...writes, transaction.done])

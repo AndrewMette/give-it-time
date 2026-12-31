@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { loadProfile } from '../db/profile'
+import { requestPersistentStorage } from '../db/storage'
 import { hasWeightEntries } from '../db/weightEntries'
 import FirstWeightScreen from './FirstWeightScreen'
 import ProfileScreen from './ProfileScreen'
@@ -39,6 +40,12 @@ export default function SetupGate({ children }: { children: ReactNode }) {
       cancelled = true
     }
   }, [attempt])
+
+  // Once there's data worth keeping, ask the browser not to clear it.
+  const ready = needs !== null && !needs.weight && !needs.profile
+  useEffect(() => {
+    if (ready) void requestPersistentStorage()
+  }, [ready])
 
   // An imported backup may have everything, or still be missing a step.
   const recheck = () => check().then(setNeeds, (caught: unknown) => setError({ error: caught }))

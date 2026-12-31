@@ -10,7 +10,7 @@ describe('settings', () => {
   })
 
   it('loads what was saved', async () => {
-    const settings: Settings = { unitSystem: 'metric', untrackedMacros: ['fiberG'], showAddedWeight: true, patternChart: 'macros', hiddenPatternLines: ['netCalories', 'fatG'], patternRange: '1y' }
+    const settings: Settings = { unitSystem: 'metric', untrackedMacros: ['fiberG'], showAddedWeight: true, patternChart: 'macros', hiddenPatternLines: ['netCalories', 'fatG'], patternRange: '1y', lastBackupAt: 1798470000000 }
     await saveSettings(settings)
     expect(await loadSettings()).toEqual(settings)
   })

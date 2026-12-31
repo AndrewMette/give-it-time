@@ -44,6 +44,11 @@ export interface Settings {
   hiddenPatternLines: PatternLine[]
   /** The time range last chosen on Patterns. */
   patternRange: PatternRange
+  /**
+   * When a backup was last exported from this device (or the one imported was made), in milliseconds since 1970;
+   * null if never. Shown in Settings → Data.
+   */
+  lastBackupAt: number | null
 }
 
 /** A time range on the Patterns charts. Stored in settings, so never rename one. */
