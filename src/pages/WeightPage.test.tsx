@@ -78,7 +78,7 @@ describe('WeightPage', () => {
     expect(dateInput).toHaveValue(todayIso())
   })
 
-  it('steps between days with the arrows, like the Calories page', async () => {
+  it('steps between days with the arrows, like the Journal page', async () => {
     const user = userEvent.setup()
     renderAppAt('/weight')
     const yesterday = addDays(todayIso(), -1)

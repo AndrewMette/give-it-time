@@ -6,17 +6,17 @@ All data stays on the device in IndexedDB; there is no backend or account. Setti
 
 ## Features
 
-- **Calories**: log food for any day, from saved foods and recipes or as one-off items, and see calories eaten, burned and net, with the macros you choose to track.
-- **Exercises**: walking, jogging, cycling, weight lifting and more, with calories burned from the 2024 Adult Compendium of Physical Activities (optionally adjusted for distance, elevation gain and weight carried), or your own figure for anything else.
+- **Journal**: log food for any day, from saved foods and recipes or as one-off items, and see calories eaten, burned and net, with the macros you choose to track.
+- **Activity**: walking, jogging, cycling, weight lifting and more, with calories burned from the 2024 Adult Compendium of Physical Activities (optionally adjusted for distance, elevation gain and weight carried), or your own figure for anything else.
 - **Weight**: one weigh-in per day, with history.
-- **Trends**: charts of weight, net calories and each tracked macro (7-day averages) over 1 to 12 months, plus an estimate of your daily burn and predicted weight, learned from what you log.
-- **Foods**: saved foods with nutrition per serving, and recipes built from them.
+- **Patterns**: charts of weight, net calories and each tracked macro (7-day averages) over 1 to 12 months, plus an estimate of your daily burn and predicted weight, learned from what you log.
+- **Pantry**: saved foods with nutrition per serving, and recipes built from them.
 - **Settings**: units (lb/kg, mi/km), which macros to track, your profile (for calorie estimates), backup, import and delete all data.
 
 ## Stack
 
 - React 19 + TypeScript, built with Vite
-- MUI for components, with light/dark themes that follow the device setting, and MUI X Charts on Trends
+- MUI for components, with light/dark themes that follow the device setting, and MUI X Charts on Patterns
 - React Router for page routing
 - [`idb`](https://github.com/jakearchibald/idb) for typed IndexedDB access
 - `vite-plugin-pwa` for the web app manifest and offline service worker
@@ -43,7 +43,7 @@ To try it on a phone, run `npm run dev -- --host` and open the printed network U
 
 `npm run build` produces a static site in `dist/`; host it on any static file host. The host must:
 
-- **Serve `index.html` for any path that isn't a file.** The app routes in the browser (`/weight`, `/foods/abc123`, …), so opening or reloading one of those URLs must return `index.html` with status 200, not a 404. For example:
+- **Serve `index.html` for any path that isn't a file.** The app routes in the browser (`/weight`, `/pantry/abc123`, …), so opening or reloading one of those URLs must return `index.html` with status 200, not a 404. For example:
   - Netlify: a `public/_redirects` file containing `/* /index.html 200`
   - Vercel: `{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }` in `vercel.json`
   - nginx: `try_files $uri $uri/ /index.html;`
@@ -74,7 +74,7 @@ src/
   db/             IndexedDB schema and upgrades (db.ts), one module per store, backup export/import
   foods/          nutrition math for foods and recipes, macro definitions
   exercises/      activities and MET values, calories-burned formulas
-  trends/         rolling averages, chart ticks, burn and weight predictions
+  patterns/       rolling averages, chart ticks, burn and weight predictions
   settings/       settings context and provider
   errors/         app-wide error notices for failed actions
   test/           Jest environment, setup, mocks and test helpers

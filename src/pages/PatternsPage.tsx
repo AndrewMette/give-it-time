@@ -11,10 +11,10 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { addDays, formatIsoDate, todayIso, toIsoDate } from '../dates'
 import { listDailyExercise, listDailyMacros, listDailyNetCalories, type DailyExercise, type DailyMacros, type DailyNetCalories } from '../db/dailyCalories'
-import type { IsoDate, Profile, TrendChart, TrendRange, WeightEntry } from '../db/db'
+import type { IsoDate, Profile, PatternChart, PatternRange, WeightEntry } from '../db/db'
 import { loadProfile } from '../db/profile'
 import LoadProblem from '../components/LoadProblem'
-import WeightEstimateCard from '../components/trends/WeightEstimateCard'
+import WeightEstimateCard from '../components/patterns/WeightEstimateCard'
 import { useLoad } from '../components/useLoad'
 import { defaultSettings } from '../db/settings'
 import { listWeightEntries } from '../db/weightEntries'
@@ -22,10 +22,10 @@ import { trackedMacros } from '../foods/macros'
 import { formatAmount, formatCalories } from '../foods/nutrition'
 import { useSettings } from '../settings/SettingsContext'
 import { accentColors, macroColors, primaryColors } from '../theme'
-import { estimateExpenditure, predictWeight } from '../trends/expenditure'
-import { formatChange, formatShortDate, toLocalDate } from '../trends/format'
-import { rollingAverage, type DatedValue } from '../trends/rollingAverage'
-import { tickDates, type TickStep } from '../trends/ticks'
+import { estimateExpenditure, predictWeight } from '../patterns/expenditure'
+import { formatChange, formatShortDate, toLocalDate } from '../patterns/format'
+import { rollingAverage, type DatedValue } from '../patterns/rollingAverage'
+import { tickDates, type TickStep } from '../patterns/ticks'
 import { fromKg } from '../units'
 
 
@@ -37,7 +37,7 @@ const MIN_CALORIE_SPAN = 1000
 const MIN_MACRO_SPAN = 20
 
 // The library's automatic ticks leave long unlabeled stretches on a phone, so each range sets its own spacing.
-const ranges: { value: TrendRange; label: string; days: number; tick: TickStep }[] = [
+const ranges: { value: PatternRange; label: string; days: number; tick: TickStep }[] = [
   { value: '1m', label: '1M', days: 30, tick: { days: 7 } },
   { value: '3m', label: '3M', days: 91, tick: { days: 14 } },
   { value: '6m', label: '6M', days: 182, tick: { months: 1 } },
@@ -46,7 +46,7 @@ const ranges: { value: TrendRange; label: string; days: number; tick: TickStep }
 
 // e.g. "10/4" (the order follows the device locale, e.g. "4/10" in the UK).
 const tickFormat = new Intl.DateTimeFormat(undefined, { month: 'numeric', day: 'numeric' })
-interface TrendData {
+interface PatternData {
   weights: WeightEntry[]
   /** Complete days only: today is left out, since its net calories are still changing. */
   calories: DailyNetCalories[]
@@ -60,7 +60,7 @@ interface TrendData {
   profile: Profile | undefined
 }
 
-async function loadTrends(): Promise<TrendData> {
+async function loadPatterns(): Promise<PatternData> {
   const [weights, allCalories, allExercise, allMacros, profile] = await Promise.all([
     listWeightEntries(),
     listDailyNetCalories(),
@@ -102,7 +102,7 @@ function dailyLine(points: DatedValue[]): { dates: IsoDate[]; values: (number | 
 
 /** One of the charts the user cycles through. */
 interface ChartView {
-  id: TrendChart
+  id: PatternChart
   title: string
   dates: IsoDate[]
   values: (number | null)[]
@@ -128,24 +128,24 @@ function Summary({ label, value, detail }: { label: string; value: string; detai
   )
 }
 
-export default function TrendsPage() {
+export default function PatternsPage() {
   const { settings, updateSettings } = useSettings()
   // The range and chart are settings so they're kept when leaving the page and coming back.
   const { weightUnit } = settings
   // An "All" range was once offered; a saved one falls back to the default.
-  const savedRange = ranges.find((option) => option.value === settings.trendRange) ?? ranges.find((option) => option.value === defaultSettings.trendRange)!
+  const savedRange = ranges.find((option) => option.value === settings.patternRange) ?? ranges.find((option) => option.value === defaultSettings.patternRange)!
   const macros = trackedMacros(settings)
   const { mode, systemMode } = useColorScheme()
   // The chart draws with SVG attributes, which can't use the theme's CSS variables, so pass the current scheme's colors.
   const scheme = (mode === 'system' ? systemMode : mode) ?? 'light'
-  const { data, error, failed, retry } = useLoad(loadTrends)
+  const { data, error, failed, retry } = useLoad(loadPatterns)
 
   // A saved macro chart falls back to the first one if that macro is no longer tracked.
-  const chartIds: TrendChart[] = ['weight', 'netCalories', ...macros.map((macro) => macro.key)]
-  const index = Math.max(chartIds.indexOf(settings.trendChart), 0)
+  const chartIds: PatternChart[] = ['weight', 'netCalories', ...macros.map((macro) => macro.key)]
+  const index = Math.max(chartIds.indexOf(settings.patternChart), 0)
   const chartId = chartIds[index]
   // Wraps around at either end.
-  const showChart = (offset: number) => updateSettings({ trendChart: chartIds[(index + offset + chartIds.length) % chartIds.length] })
+  const showChart = (offset: number) => updateSettings({ patternChart: chartIds[(index + offset + chartIds.length) % chartIds.length] })
 
   // A longer range is only offered once the chart's data reaches back past the next shorter one, since until
   // then it would show the same line. The saved range is kept for charts with more data; this one uses the
@@ -237,15 +237,15 @@ export default function TrendsPage() {
   return (
     <Stack spacing={3}>
       <Typography variant="h5" component="h1">
-        Trends
+        Patterns
       </Typography>
 
-      {failed && <LoadProblem what="your trends" error={error} onRetry={retry} />}
+      {failed && <LoadProblem what="your patterns" error={error} onRetry={retry} />}
 
       {data && data.weights.length < 2 && data.calories.length === 0 ? (
         <Typography color="text.secondary">
           Record at least two weights on the <Link to="/weight">Weight</Link> page, or log food on the{' '}
-          <Link to="/">Calories</Link> page, to see a trend.
+          <Link to="/">Journal</Link> page, to see your patterns.
         </Typography>
       ) : (
         data && (
@@ -267,7 +267,7 @@ export default function TrendsPage() {
               fullWidth
               size="small"
               value={range.value}
-              onChange={(_, value: TrendRange | null) => value && updateSettings({ trendRange: value })}
+              onChange={(_, value: PatternRange | null) => value && updateSettings({ patternRange: value })}
             >
               {ranges.map((option) => (
                 <ToggleButton key={option.value} value={option.value} disabled={!offered(option)} sx={{ textTransform: 'none' }}>

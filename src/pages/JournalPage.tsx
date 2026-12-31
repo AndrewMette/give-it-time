@@ -41,7 +41,7 @@ function describeEntry(entry: FoodLogEntry, macros: MacroDefinition[]) {
 
 interface DayData {
   foods: FoodLogEntry[]
-  /** Total calories burned by exercise, from the Exercises page. */
+  /** Total calories burned by exercise, from the Activity page. */
   burned: number
 }
 
@@ -50,7 +50,7 @@ async function loadDay(date: IsoDate): Promise<DayData> {
   return { foods, burned: exercises.reduce((sum, entry) => sum + entry.caloriesBurned, 0) }
 }
 
-export default function CaloriesPage() {
+export default function JournalPage() {
   const macros = trackedMacros(useSettings().settings)
   const { date, isToday } = useLogDate()
   const attempt = useAttempt()
@@ -83,7 +83,7 @@ export default function CaloriesPage() {
     <Stack spacing={3}>
       <Stack spacing={2}>
         <Typography variant="h5" component="h1">
-          Calories
+          Journal
         </Typography>
         <DayPicker path="/" />
       </Stack>

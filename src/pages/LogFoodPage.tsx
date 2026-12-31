@@ -64,7 +64,7 @@ function EntryGone() {
       </Typography>
       <Typography color="text.secondary">This entry was deleted.</Typography>
       <Button component={Link} to={datedPath('/', date)} variant="outlined" sx={{ alignSelf: 'flex-start' }}>
-        Back to Calories
+        Back to Journal
       </Button>
     </Stack>
   )

@@ -25,11 +25,11 @@ async function chooseExercise(user: ReturnType<typeof userEvent.setup>, name: st
   await user.click(await screen.findByRole('option', { name }))
 }
 
-describe('ExercisesPage', () => {
+describe('ActivityPage', () => {
   it('offers every exercise', async () => {
     const user = userEvent.setup()
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
-    renderAppAt('/exercises')
+    renderAppAt('/activity')
 
     await user.click(await screen.findByRole('combobox', { name: 'Exercise' }))
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
@@ -49,7 +49,7 @@ describe('ExercisesPage', () => {
     const user = userEvent.setup()
     await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
     await saveWeightEntry({ date: addDays(todayIso(), -3), weightKg: 80 })
-    renderAppAt('/exercises')
+    renderAppAt('/activity')
 
     await chooseExercise(user, 'Jogging')
     await user.type(screen.getByRole('spinbutton', { name: /Minutes/ }), '30')
@@ -71,7 +71,7 @@ describe('ExercisesPage', () => {
     const yesterday = addDays(todayIso(), -1)
     await saveWeightEntry({ date: addDays(todayIso(), -10), weightKg: 90 })
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
-    const { router } = renderAppAt('/exercises')
+    const { router } = renderAppAt('/activity')
 
     await user.click(await screen.findByRole('button', { name: 'Previous day' }))
     expect(router.state.location.search).toBe(`?date=${yesterday}`)
@@ -89,7 +89,7 @@ describe('ExercisesPage', () => {
   it('works out speed from distance to pick the MET for jogging', async () => {
     const user = userEvent.setup()
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
-    renderAppAt('/exercises')
+    renderAppAt('/activity')
 
     await chooseExercise(user, 'Jogging')
     expect(screen.queryByRole('combobox', { name: 'Type' })).not.toBeInTheDocument()
@@ -111,7 +111,7 @@ describe('ExercisesPage', () => {
     const user = userEvent.setup()
     await saveSettings({ ...defaultSettings, distanceUnit: 'km' })
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
-    renderAppAt('/exercises')
+    renderAppAt('/activity')
 
     await user.type(await screen.findByRole('spinbutton', { name: /Minutes/ }), '60')
     await user.type(screen.getByRole('spinbutton', { name: 'Distance' }), '5')
@@ -123,7 +123,7 @@ describe('ExercisesPage', () => {
   it('adds the cost of climbing from elevation gain in feet', async () => {
     const user = userEvent.setup()
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
-    renderAppAt('/exercises')
+    renderAppAt('/activity')
 
     await user.type(await screen.findByRole('spinbutton', { name: /Minutes/ }), '60')
     await user.type(screen.getByRole('spinbutton', { name: 'Distance' }), '3')
@@ -146,7 +146,7 @@ describe('ExercisesPage', () => {
     const user = userEvent.setup()
     await saveSettings({ ...defaultSettings, distanceUnit: 'km' })
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
-    renderAppAt('/exercises')
+    renderAppAt('/activity')
 
     await chooseExercise(user, 'Outdoor Cycling')
     await user.type(screen.getByRole('spinbutton', { name: /Minutes/ }), '60')
@@ -163,7 +163,7 @@ describe('ExercisesPage', () => {
 
   it("doesn't ask for added weight unless it's turned on in Settings", async () => {
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
-    renderAppAt('/exercises')
+    renderAppAt('/activity')
 
     expect(await screen.findByRole('spinbutton', { name: /Minutes/ })).toBeInTheDocument()
     expect(screen.queryByRole('spinbutton', { name: 'Added weight' })).not.toBeInTheDocument()
@@ -173,7 +173,7 @@ describe('ExercisesPage', () => {
     const user = userEvent.setup()
     await saveSettings({ ...defaultSettings, showAddedWeight: true })
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
-    renderAppAt('/exercises')
+    renderAppAt('/activity')
 
     await user.type(await screen.findByRole('spinbutton', { name: /Minutes/ }), '60')
     await user.type(screen.getByRole('spinbutton', { name: 'Distance' }), '3')
@@ -210,7 +210,7 @@ describe('ExercisesPage', () => {
       caloriesBurned: 276,
       loggedAt: 1,
     })
-    renderAppAt('/exercises')
+    renderAppAt('/activity')
 
     const field = await screen.findByRole('spinbutton', { name: 'Added weight' })
     await waitFor(() => expect(field).toHaveValue(9))
@@ -229,7 +229,7 @@ describe('ExercisesPage', () => {
   it('asks for the type of weight lifting and uses its MET', async () => {
     const user = userEvent.setup()
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
-    renderAppAt('/exercises')
+    renderAppAt('/activity')
 
     await chooseExercise(user, 'Weight Lifting')
     expect(screen.queryByRole('spinbutton', { name: 'Distance' })).not.toBeInTheDocument()
@@ -251,7 +251,7 @@ describe('ExercisesPage', () => {
   it('defaults swimming to its first type and resets the type when the exercise changes', async () => {
     const user = userEvent.setup()
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
-    renderAppAt('/exercises')
+    renderAppAt('/activity')
 
     await chooseExercise(user, 'Weight Lifting')
     await user.click(screen.getByRole('combobox', { name: 'Type' }))
@@ -263,7 +263,7 @@ describe('ExercisesPage', () => {
   it('logs outdoor cycling by distance and time', async () => {
     const user = userEvent.setup()
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
-    renderAppAt('/exercises')
+    renderAppAt('/activity')
 
     await chooseExercise(user, 'Outdoor Cycling')
     await user.type(screen.getByRole('spinbutton', { name: /Minutes/ }), '60')
@@ -280,7 +280,7 @@ describe('ExercisesPage', () => {
   it('starts stationary cycling on moderate effort', async () => {
     const user = userEvent.setup()
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
-    renderAppAt('/exercises')
+    renderAppAt('/activity')
 
     await chooseExercise(user, 'Stationary Cycling')
     expect(screen.getByRole('combobox', { name: 'Type' })).toHaveTextContent('Moderate Effort')
@@ -301,7 +301,7 @@ describe('ExercisesPage', () => {
   ])('logs %s by type', async (exercise, type, expected) => {
     const user = userEvent.setup()
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
-    renderAppAt('/exercises')
+    renderAppAt('/activity')
 
     await chooseExercise(user, exercise)
     await user.click(screen.getByRole('combobox', { name: 'Type' }))
@@ -314,7 +314,7 @@ describe('ExercisesPage', () => {
 
   it('logs an Other exercise with its own name and calories, even without a weight', async () => {
     const user = userEvent.setup()
-    renderAppAt('/exercises')
+    renderAppAt('/activity')
 
     await chooseExercise(user, 'Other')
     expect(screen.queryByText(/Calories burned depend on your weight/)).not.toBeInTheDocument()
@@ -352,7 +352,7 @@ describe('ExercisesPage', () => {
     jest.useFakeTimers({ now: new Date(2026, 11, 27, 23, 30), advanceTimers: true })
     try {
       const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
-      renderAppAt('/exercises')
+      renderAppAt('/activity')
       await chooseExercise(user, 'Other')
       await user.type(screen.getByRole('textbox', { name: /Name/ }), 'Late walk')
       await user.type(screen.getByRole('spinbutton', { name: /Calories burned/ }), '150')
@@ -372,7 +372,7 @@ describe('ExercisesPage', () => {
 
   it('asks for a weight when none is recorded', async () => {
     const user = userEvent.setup()
-    renderAppAt('/exercises')
+    renderAppAt('/activity')
 
     expect(await screen.findByText(/Calories burned depend on your weight/)).toBeInTheDocument()
     await user.type(screen.getByRole('spinbutton', { name: /Minutes/ }), '30')
@@ -399,7 +399,7 @@ describe('ExercisesPage', () => {
       await saveWeightEntry({ date: todayIso(), weightKg: 80 })
       await saveExerciseLogEntry(jog)
       await saveExerciseLogEntry(tennis)
-      renderAppAt('/exercises')
+      renderAppAt('/activity')
 
       await user.click(within(await entryRow('Jogging')).getByRole('button', { name: /^Jogging/ }))
       expect(screen.getByRole('heading', { name: 'Edit Jogging' })).toBeInTheDocument()
@@ -423,7 +423,7 @@ describe('ExercisesPage', () => {
       // Weight carried isn't asked for in Settings, but this entry has one, so it's kept.
       await saveWeightEntry({ date: todayIso(), weightKg: 80 })
       await saveExerciseLogEntry({ ...jog, activity: 'walking', distanceKm: 5, elevationGainM: 100, addedWeightKg: 9 })
-      renderAppAt('/exercises')
+      renderAppAt('/activity')
 
       await user.click(within(await entryRow('Walking')).getByRole('button', { name: /^Walking/ }))
       expect(screen.getByRole('spinbutton', { name: 'Distance' })).toHaveValue(3.11)
@@ -441,7 +441,7 @@ describe('ExercisesPage', () => {
     it('edits an Other exercise’s name and calories', async () => {
       const user = userEvent.setup()
       await saveExerciseLogEntry(tennis)
-      renderAppAt('/exercises')
+      renderAppAt('/activity')
 
       await user.click(within(await entryRow('Tennis')).getByRole('button', { name: /^Tennis/ }))
       expect(screen.getByRole('textbox', { name: /Name/ })).toHaveValue('Tennis')
@@ -459,7 +459,7 @@ describe('ExercisesPage', () => {
     it('leaves the entry unchanged on Cancel', async () => {
       const user = userEvent.setup()
       await saveExerciseLogEntry(tennis)
-      renderAppAt('/exercises')
+      renderAppAt('/activity')
 
       await user.click(within(await entryRow('Tennis')).getByRole('button', { name: /^Tennis/ }))
       await user.type(screen.getByRole('spinbutton', { name: /Calories burned/ }), '0')
@@ -474,7 +474,7 @@ describe('ExercisesPage', () => {
     it('stops editing when the day changes', async () => {
       const user = userEvent.setup()
       await saveExerciseLogEntry(tennis)
-      renderAppAt('/exercises')
+      renderAppAt('/activity')
 
       await user.click(within(await entryRow('Tennis')).getByRole('button', { name: /^Tennis/ }))
       await user.click(screen.getByRole('button', { name: 'Previous day' }))
@@ -487,7 +487,7 @@ describe('ExercisesPage', () => {
     it('stops editing an entry that gets deleted', async () => {
       const user = userEvent.setup()
       await saveExerciseLogEntry(tennis)
-      renderAppAt('/exercises')
+      renderAppAt('/activity')
 
       await user.click(within(await entryRow('Tennis')).getByRole('button', { name: /^Tennis/ }))
       await user.click(screen.getByRole('button', { name: 'Delete Tennis' }))
@@ -510,7 +510,7 @@ describe('ExercisesPage', () => {
       caloriesBurned: 288,
       loggedAt: 1,
     })
-    renderAppAt('/exercises')
+    renderAppAt('/activity')
 
     await user.click(within(await entryRow('Swimming')).getByRole('button', { name: 'Delete Swimming' }))
     expect(await screen.findByText('No exercise logged yet today.')).toBeInTheDocument()

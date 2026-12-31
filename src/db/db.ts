@@ -39,17 +39,17 @@ export interface Settings {
   untrackedMacros: Macro[]
   /** Whether walking and jogging ask for weight carried (a weighted vest or pack). Off by default, as most people don't. */
   showAddedWeight: boolean
-  /** The chart last shown on Trends (a macro's chart only shows while it's tracked). */
-  trendChart: TrendChart
-  /** The time range last chosen on the Trends chart. */
-  trendRange: TrendRange
+  /** The chart last shown on Patterns (a macro's chart only shows while it's tracked). */
+  patternChart: PatternChart
+  /** The time range last chosen on the Patterns chart. */
+  patternRange: PatternRange
 }
 
-/** A time range on the Trends chart. Stored in settings, so never rename one. */
-export type TrendRange = '1m' | '3m' | '6m' | '1y'
+/** A time range on the Patterns chart. Stored in settings, so never rename one. */
+export type PatternRange = '1m' | '3m' | '6m' | '1y'
 
-/** A chart on Trends: weight, net calories, or a macro. Stored in settings, so never rename one. */
-export type TrendChart = 'weight' | 'netCalories' | Macro
+/** A chart on Patterns: weight, net calories, or a macro. Stored in settings, so never rename one. */
+export type PatternChart = 'weight' | 'netCalories' | Macro
 
 /** Nutrition for one serving of a food. */
 export interface Nutrients {

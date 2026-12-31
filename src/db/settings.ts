@@ -7,8 +7,8 @@ export const defaultSettings: Settings = {
   distanceUnit: 'mi',
   untrackedMacros: [],
   showAddedWeight: false,
-  trendChart: 'weight',
-  trendRange: '3m',
+  patternChart: 'weight',
+  patternRange: '3m',
 }
 
 /** Loads saved settings, filling in defaults for anything not yet saved (e.g. settings added in a later version). */

@@ -17,12 +17,12 @@ function logFood(date: string, calories: number) {
   return saveFoodLogEntry({ id: `${date}-${calories}`, date, name: 'Food', loggedAt: 1, calories, proteinG: 0, carbsG: 0, fatG: 0, fiberG: 0 })
 }
 
-describe('TrendsPage', () => {
+describe('PatternsPage', () => {
   it('asks for more weights or food logged until there is something to chart', async () => {
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
     // Today's food doesn't count: the day isn't over.
     await logFood(todayIso(), 500)
-    renderAppAt('/trends')
+    renderAppAt('/patterns')
     expect(await screen.findByText(/Record at least two weights/)).toBeInTheDocument()
   })
 
@@ -34,7 +34,7 @@ describe('TrendsPage', () => {
     await logFood(daysAgo(2), 1800)
     await saveExerciseLogEntry({ id: 'walk', date: daysAgo(2), activity: 'other', label: 'Walk', minutes: 0, caloriesBurned: 400, loggedAt: 1 })
     await logFood(todayIso(), 600)
-    renderAppAt('/trends')
+    renderAppAt('/patterns')
 
     expect(await screen.findByRole('heading', { name: 'Weight (lb)' })).toBeInTheDocument()
     expect(screen.getByLabelText('Weight change')).toHaveTextContent('−2.2 lb since')
@@ -59,7 +59,7 @@ describe('TrendsPage', () => {
     await saveWeightEntry({ date: daysAgo(10), weightKg: 80 })
     await saveWeightEntry({ date: todayIso(), weightKg: 79 })
     await logFood(daysAgo(2), 1800)
-    renderAppAt('/trends')
+    renderAppAt('/patterns')
 
     const title = async () => (await screen.findByRole('heading', { level: 2 })).textContent
     const next = await screen.findByRole('button', { name: 'Next chart' })
@@ -79,15 +79,15 @@ describe('TrendsPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Previous chart' }))
     expect(await title()).toBe('Fiber (7-day avg, g)')
-    await waitFor(async () => expect((await loadSettings()).trendChart).toBe('fiberG'))
+    await waitFor(async () => expect((await loadSettings()).patternChart).toBe('fiberG'))
   })
 
   it('charts the weekly average of a macro', async () => {
-    await saveSettings({ ...defaultSettings, trendChart: 'proteinG' })
+    await saveSettings({ ...defaultSettings, patternChart: 'proteinG' })
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
     await saveFoodLogEntry({ id: 'a', date: daysAgo(3), name: 'a', loggedAt: 1, calories: 500, proteinG: 100, carbsG: 0, fatG: 0, fiberG: 0 })
     await saveFoodLogEntry({ id: 'b', date: daysAgo(2), name: 'b', loggedAt: 1, calories: 500, proteinG: 120.4, carbsG: 0, fatG: 0, fiberG: 0 })
-    renderAppAt('/trends')
+    renderAppAt('/patterns')
 
     expect(await screen.findByRole('heading', { name: 'Protein (7-day avg, g)' })).toBeInTheDocument()
     expect(screen.getByLabelText('Average protein')).toHaveTextContent('110 g protein/day on avg')
@@ -95,19 +95,19 @@ describe('TrendsPage', () => {
   })
 
   it('shows the first chart if the saved one is for a macro no longer tracked', async () => {
-    await saveSettings({ ...defaultSettings, trendChart: 'fiberG', untrackedMacros: ['fiberG'] })
+    await saveSettings({ ...defaultSettings, patternChart: 'fiberG', untrackedMacros: ['fiberG'] })
     await saveWeightEntry({ date: daysAgo(10), weightKg: 80 })
     await saveWeightEntry({ date: todayIso(), weightKg: 79 })
-    renderAppAt('/trends')
+    renderAppAt('/patterns')
 
     expect(await screen.findByRole('heading', { name: 'Weight (lb)' })).toBeInTheDocument()
   })
 
   it('charts net calories with only one weight', async () => {
-    await saveSettings({ ...defaultSettings, trendChart: 'netCalories' })
+    await saveSettings({ ...defaultSettings, patternChart: 'netCalories' })
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
     await logFood(daysAgo(1), 2100)
-    renderAppAt('/trends')
+    renderAppAt('/patterns')
 
     expect(await screen.findByLabelText('Average net calories')).toHaveTextContent('2100 net cal/day on avg')
     expect(screen.queryByText(/Record at least two weights/)).not.toBeInTheDocument()
@@ -119,7 +119,7 @@ describe('TrendsPage', () => {
     const user = userEvent.setup()
     await saveWeightEntry({ date: daysAgo(10), weightKg: 80 })
     await saveWeightEntry({ date: todayIso(), weightKg: 79 })
-    renderAppAt('/trends')
+    renderAppAt('/patterns')
 
     await user.click(await screen.findByRole('button', { name: 'Next chart' }))
     expect(screen.getByText('No food logged in this time range.')).toBeInTheDocument()
@@ -131,7 +131,7 @@ describe('TrendsPage', () => {
     await saveWeightEntry({ date: daysAgo(60), weightKg: 85 })
     await saveWeightEntry({ date: daysAgo(30), weightKg: 83.5 })
     await saveWeightEntry({ date: todayIso(), weightKg: 82 })
-    renderAppAt('/trends')
+    renderAppAt('/patterns')
 
     expect(await screen.findByRole('button', { name: '3M' })).toHaveAttribute('aria-pressed', 'true')
     const since = new Intl.DateTimeFormat(undefined, { month: '2-digit', day: '2-digit', year: '2-digit' })
@@ -147,7 +147,7 @@ describe('TrendsPage', () => {
     await saveWeightEntry({ date: daysAgo(200), weightKg: 90 })
     await saveWeightEntry({ date: daysAgo(20), weightKg: 85 })
     await saveWeightEntry({ date: todayIso(), weightKg: 82 })
-    renderAppAt('/trends')
+    renderAppAt('/patterns')
 
     // In pounds by default: 8 kg ≈ 17.6 lb lost since the first weigh-in.
     await user.click(await screen.findByRole('button', { name: '1Y' }))
@@ -158,10 +158,10 @@ describe('TrendsPage', () => {
   })
 
   it('falls back to 3 months if the removed "All" range was saved', async () => {
-    await saveSettings({ ...defaultSettings, trendRange: 'all' as never })
+    await saveSettings({ ...defaultSettings, patternRange: 'all' as never })
     await saveWeightEntry({ date: daysAgo(100), weightKg: 85 })
     await saveWeightEntry({ date: todayIso(), weightKg: 82 })
-    renderAppAt('/trends')
+    renderAppAt('/patterns')
 
     expect(await screen.findByRole('button', { name: '3M' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByRole('button', { name: 'All' })).not.toBeInTheDocument()
@@ -170,7 +170,7 @@ describe('TrendsPage', () => {
   it('grays out ranges that would show no more than a shorter one', async () => {
     await saveWeightEntry({ date: daysAgo(40), weightKg: 85 })
     await saveWeightEntry({ date: todayIso(), weightKg: 82 })
-    renderAppAt('/trends')
+    renderAppAt('/patterns')
 
     // 40 days of weights: 3M shows more than 1M, but 6M and 1Y would show the same as 3M.
     expect(await screen.findByRole('button', { name: '1M' })).toBeEnabled()
@@ -181,11 +181,11 @@ describe('TrendsPage', () => {
 
   it('uses the longest range a chart has data for, keeping the saved one for charts with more', async () => {
     const user = userEvent.setup()
-    await saveSettings({ ...defaultSettings, trendRange: '1y' })
+    await saveSettings({ ...defaultSettings, patternRange: '1y' })
     await saveWeightEntry({ date: daysAgo(300), weightKg: 90 })
     await saveWeightEntry({ date: todayIso(), weightKg: 82 })
     await logFood(daysAgo(10), 2000)
-    renderAppAt('/trends')
+    renderAppAt('/patterns')
 
     expect(await screen.findByRole('button', { name: '1Y' })).toHaveAttribute('aria-pressed', 'true')
     await user.click(screen.getByRole('button', { name: 'Next chart' }))
@@ -197,28 +197,28 @@ describe('TrendsPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Previous chart' }))
     expect(screen.getByRole('button', { name: '1Y' })).toHaveAttribute('aria-pressed', 'true')
-    expect((await loadSettings()).trendRange).toBe('1y')
+    expect((await loadSettings()).patternRange).toBe('1y')
   })
 
   it('keeps the chosen range after leaving the page', async () => {
     const user = userEvent.setup()
     await saveWeightEntry({ date: daysAgo(100), weightKg: 85 })
     await saveWeightEntry({ date: todayIso(), weightKg: 82 })
-    renderAppAt('/trends')
+    renderAppAt('/patterns')
 
     await user.click(await screen.findByRole('button', { name: '1M' }))
-    await user.click(screen.getByRole('link', { name: 'Calories' }))
-    await user.click(await screen.findByRole('link', { name: 'Trends' }))
+    await user.click(screen.getByRole('link', { name: 'Journal' }))
+    await user.click(await screen.findByRole('link', { name: 'Patterns' }))
 
     expect(await screen.findByRole('button', { name: '1M' })).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(async () => expect((await loadSettings()).trendRange).toBe('1m'))
+    await waitFor(async () => expect((await loadSettings()).patternRange).toBe('1m'))
   })
 
   it('says so when a range has no weights', async () => {
     const user = userEvent.setup()
     await saveWeightEntry({ date: daysAgo(300), weightKg: 90 })
     await saveWeightEntry({ date: daysAgo(200), weightKg: 85 })
-    renderAppAt('/trends')
+    renderAppAt('/patterns')
 
     await user.click(await screen.findByRole('button', { name: '1M' }))
     expect(screen.getByText('No weights recorded in this time range.')).toBeInTheDocument()
@@ -233,7 +233,7 @@ describe('TrendsPage', () => {
       await saveWeightEntry({ date: daysAgo(7), weightKg: 80 })
       // 500 under the formula's burn on the five days logged; the last two days weren't logged.
       for (const n of [7, 6, 5, 4, 3]) await logFood(daysAgo(n), 1636)
-      renderAppAt('/trends')
+      renderAppAt('/patterns')
 
       // 7 days × 500 = 3500 cal ≈ 0.45 kg.
       expect(await screen.findByLabelText('Estimated weight')).toHaveTextContent('79.5 kg')
@@ -248,7 +248,7 @@ describe('TrendsPage', () => {
       await saveWeightEntry({ date: daysAgo(7), weightKg: 80 })
       for (const n of [7, 6, 5, 4, 3]) await logFood(daysAgo(n), 1636)
       await saveExerciseLogEntry({ id: 'run', date: daysAgo(2), activity: 'other', label: 'Run', minutes: 0, caloriesBurned: 400, loggedAt: 1 })
-      renderAppAt('/trends')
+      renderAppAt('/patterns')
 
       expect(
         await screen.findByText(
@@ -264,7 +264,7 @@ describe('TrendsPage', () => {
       // Steady at 80 kg for four weeks on 2400 a day: the learned burn is 2400.
       for (const n of [28, 21, 14, 7, 1]) await saveWeightEntry({ date: daysAgo(n), weightKg: 80 })
       for (let n = 1; n <= 28; n++) await logFood(daysAgo(n), 2400)
-      renderAppAt('/trends')
+      renderAppAt('/patterns')
 
       // Half learned (28 of 56 days): (2400 + 2136) ÷ 2.
       expect(await screen.findByLabelText('Daily burn')).toHaveTextContent('2268 cal')
@@ -276,7 +276,7 @@ describe('TrendsPage', () => {
     it('has nothing to estimate after weighing in today', async () => {
       await saveWeightEntry({ date: todayIso(), weightKg: 80 })
       await logFood(daysAgo(1), 2000)
-      renderAppAt('/trends')
+      renderAppAt('/patterns')
 
       expect(await screen.findByText('You weighed in today, so there’s nothing to estimate.')).toBeInTheDocument()
       expect(screen.queryByLabelText('Estimated weight')).not.toBeInTheDocument()
@@ -285,7 +285,7 @@ describe('TrendsPage', () => {
 
     it('asks for food to be logged before estimating', async () => {
       await saveWeightEntry({ date: daysAgo(3), weightKg: 80 })
-      renderAppAt('/trends')
+      renderAppAt('/patterns')
 
       expect(await screen.findByText(/to estimate your weight since your last weigh-in/)).toBeInTheDocument()
     })

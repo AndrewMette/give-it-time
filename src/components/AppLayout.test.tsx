@@ -9,17 +9,17 @@ beforeEach(resetDb)
 describe('AppLayout', () => {
   it('renders the home page by default', async () => {
     renderAppAt('/')
-    expect(await screen.findByRole('heading', { name: 'Calories' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Journal' })).toBeInTheDocument()
   })
 
   it('navigates between pages with the bottom navigation', async () => {
     const user = userEvent.setup()
     const { router } = renderAppAt('/')
 
-    await user.click(await screen.findByRole('link', { name: 'Foods' }))
+    await user.click(await screen.findByRole('link', { name: 'Pantry' }))
 
-    expect(router.state.location.pathname).toBe('/foods')
-    expect(screen.getByRole('heading', { name: 'Foods' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/pantry')
+    expect(screen.getByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
   })
 
   it('opens settings from the bottom navigation', async () => {
@@ -32,20 +32,20 @@ describe('AppLayout', () => {
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument()
   })
 
-  it('shows Calories first and Exercises to its right', async () => {
+  it('shows Journal first and Activity to its right', async () => {
     renderAppAt('/')
     const nav = await screen.findByRole('navigation')
     const labels = (await within(nav).findAllByRole('link')).map((link) => link.textContent)
-    expect(labels).toEqual(['Calories', 'Exercises', 'Weight', 'Trends', 'Foods', 'Settings'])
+    expect(labels).toEqual(['Journal', 'Activity', 'Weight', 'Patterns', 'Pantry', 'Settings'])
   })
 
-  it('keeps the day when switching between Calories, Exercises and Weight', async () => {
+  it('keeps the day when switching between Journal, Activity and Weight', async () => {
     const user = userEvent.setup()
     const lastWeek = addDays(todayIso(), -7)
     const { router } = renderAppAt(`/?date=${lastWeek}`)
 
-    await user.click(await screen.findByRole('link', { name: 'Exercises' }))
-    expect(router.state.location.pathname).toBe('/exercises')
+    await user.click(await screen.findByRole('link', { name: 'Activity' }))
+    expect(router.state.location.pathname).toBe('/activity')
     expect(await screen.findByLabelText('Date')).toHaveValue(lastWeek)
 
     await user.click(screen.getByRole('link', { name: 'Weight' }))
@@ -56,12 +56,12 @@ describe('AppLayout', () => {
     await user.click(screen.getByRole('button', { name: 'Previous day' }))
     expect(screen.getByLabelText('Date')).toHaveValue(addDays(lastWeek, -1))
 
-    await user.click(screen.getByRole('link', { name: 'Calories' }))
+    await user.click(screen.getByRole('link', { name: 'Journal' }))
     expect(router.state.location.pathname).toBe('/')
     expect(await screen.findByLabelText('Date')).toHaveValue(addDays(lastWeek, -1))
 
     await user.click(screen.getByRole('link', { name: 'Weight' }))
-    await user.click(screen.getByRole('link', { name: 'Calories' }))
+    await user.click(screen.getByRole('link', { name: 'Journal' }))
     expect(router.state.location.pathname).toBe('/')
     expect(await screen.findByLabelText('Date')).toHaveValue(addDays(lastWeek, -1))
   })
@@ -71,9 +71,9 @@ describe('AppLayout', () => {
     const yesterday = addDays(todayIso(), -1)
     const { router } = renderAppAt(`/log-food?date=${yesterday}`)
 
-    expect(await screen.findByRole('link', { name: 'Exercises' })).toHaveAttribute('href', `/exercises?date=${yesterday}`)
-    await user.click(screen.getByRole('link', { name: 'Trends' }))
-    await user.click(await screen.findByRole('link', { name: 'Exercises' }))
+    expect(await screen.findByRole('link', { name: 'Activity' })).toHaveAttribute('href', `/activity?date=${yesterday}`)
+    await user.click(screen.getByRole('link', { name: 'Patterns' }))
+    await user.click(await screen.findByRole('link', { name: 'Activity' }))
     expect(router.state.location.search).toBe('')
   })
 

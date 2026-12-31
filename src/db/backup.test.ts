@@ -137,7 +137,7 @@ describe('parseBackup', () => {
 
   it('drops settings it doesn’t recognize, so those take their defaults', async () => {
     const backup = parseBackup(
-      withRecords({ settings: [{ key: 'app', value: { weightUnit: 'kg', untrackedMacros: null, trendRange: 'all', hiddenTrendLines: [] } }] }),
+      withRecords({ settings: [{ key: 'app', value: { weightUnit: 'kg', untrackedMacros: null, patternRange: 'all', hiddenTrendLines: [] } }] }),
     )
     expect(backup.stores.settings).toEqual([{ key: 'app', value: { weightUnit: 'kg' } }])
     await importBackup(backup)

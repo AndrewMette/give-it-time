@@ -58,7 +58,7 @@ function describeFood(food: Food, foodsById: FoodsById, macros: MacroDefinition[
   )
 }
 
-export default function FoodsPage() {
+export default function PantryPage() {
   const attempt = useAttempt()
   const { foods, error, failed, reload, retry } = useFoods()
   const macros = trackedMacros(useSettings().settings)
@@ -100,13 +100,13 @@ export default function FoodsPage() {
   return (
     <Stack spacing={2}>
       <Typography variant="h5" component="h1">
-        Foods
+        Pantry
       </Typography>
       <Stack direction="row" spacing={2}>
-        <Button component={Link} to="/foods/new" variant="contained" startIcon={<AddIcon />} sx={{ flex: 1 }}>
+        <Button component={Link} to="/pantry/new" variant="contained" startIcon={<AddIcon />} sx={{ flex: 1 }}>
           Add food
         </Button>
-        <Button component={Link} to="/foods/new-recipe" variant="outlined" startIcon={<AddIcon />} sx={{ flex: 1 }}>
+        <Button component={Link} to="/pantry/new-recipe" variant="outlined" startIcon={<AddIcon />} sx={{ flex: 1 }}>
           Add recipe
         </Button>
       </Stack>
@@ -149,7 +149,7 @@ export default function FoodsPage() {
                     </IconButton>
                   }
                 >
-                  <ListItemButton component={Link} to={`/foods/${food.id}`} sx={{ pl: 0 }}>
+                  <ListItemButton component={Link} to={`/pantry/${food.id}`} sx={{ pl: 0 }}>
                     <ListItemText primary={food.name} secondary={describeFood(food, foodsById, macros)} />
                   </ListItemButton>
                 </ListItem>

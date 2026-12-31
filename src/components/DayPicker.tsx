@@ -4,7 +4,7 @@ import { datedPath, useLogDate } from '../logDate'
 import DateStepper from './DateStepper'
 
 interface DayPickerProps {
-  /** The page whose `?date` this controls, e.g. "/" or "/exercises". */
+  /** The page whose `?date` this controls, e.g. "/" or "/activity". */
   path: string
   /** Extra helper text under the date, e.g. that saving replaces an entry. */
   note?: string

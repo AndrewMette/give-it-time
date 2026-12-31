@@ -118,7 +118,7 @@ function describeEntry(entry: ExerciseLogEntry, distanceUnit: DistanceUnit, weig
     .join(' · ')
 }
 
-export default function ExercisesPage() {
+export default function ActivityPage() {
   const { date, isToday } = useLogDate()
   const attempt = useAttempt()
   const { weightUnit, distanceUnit, showAddedWeight } = useSettings().settings
@@ -287,9 +287,9 @@ export default function ExercisesPage() {
     <Stack spacing={3}>
       <Stack spacing={2}>
         <Typography variant="h5" component="h1">
-          Exercises
+          Activity
         </Typography>
-        <DayPicker path="/exercises" />
+        <DayPicker path="/activity" />
       </Stack>
 
       {failed && <LoadProblem what="this day’s exercises" error={loadError} onRetry={retry} />}

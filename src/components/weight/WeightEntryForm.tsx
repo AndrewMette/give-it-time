@@ -18,7 +18,7 @@ interface WeightEntryFormProps {
 }
 
 export default function WeightEntryForm({ weightUnit, existingEntries, onSave }: WeightEntryFormProps) {
-  // The day comes from `?date`, like Calories and Exercises, so switching between those tabs keeps it.
+  // The day comes from `?date`, like Journal and Activity, so switching between those tabs keeps it.
   const { date } = useLogDate()
   const [weight, setWeight] = useState('')
   const { saving, error: saveError, save } = useSave()

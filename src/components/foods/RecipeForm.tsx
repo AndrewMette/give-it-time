@@ -189,7 +189,7 @@ export default function RecipeForm({ recipe, foods, onSave }: RecipeFormProps) {
 
       {saveError && <Alert severity="error">{saveError}</Alert>}
       <Stack direction="row" spacing={2}>
-        <Button component={Link} to="/foods" variant="outlined" size="large" sx={{ flex: 1 }}>
+        <Button component={Link} to="/pantry" variant="outlined" size="large" sx={{ flex: 1 }}>
           Cancel
         </Button>
         <Button type="submit" variant="contained" size="large" disabled={!isValid || saving} sx={{ flex: 1 }}>

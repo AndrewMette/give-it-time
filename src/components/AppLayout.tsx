@@ -8,7 +8,7 @@ import { datedPath, useLogDate } from '../logDate'
 import OpenedOnProvider from './OpenedOnProvider'
 import { navItems, type NavItem } from '../routes'
 
-/** Matches the current pathname to a nav item, treating nested paths (e.g. /foods/123) and `childPaths` as their parent. */
+/** Matches the current pathname to a nav item, treating nested paths (e.g. /pantry/123) and `childPaths` as their parent. */
 function activeNavItem(pathname: string): NavItem | undefined {
   return navItems.find(
     (item) =>
@@ -29,7 +29,7 @@ function Layout() {
   const { pathname } = useLocation()
   const { date } = useLogDate()
   const active = activeNavItem(pathname)
-  // From one dated tab to another (e.g. Calories ↔ Exercises), stay on the same day; other tabs start fresh.
+  // From one dated tab to another (e.g. Journal ↔ Activity), stay on the same day; other tabs start fresh.
   const linkFor = (item: NavItem) => (active?.dated && item.dated ? datedPath(item.path, date) : item.path)
 
   return (

@@ -5,8 +5,8 @@ import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { Link } from 'react-router'
 import { formatCalories } from '../../foods/nutrition'
-import { LEARNING_DAYS, type ExpenditureEstimate, type WeightPrediction } from '../../trends/expenditure'
-import { formatChange, formatShortDate } from '../../trends/format'
+import { LEARNING_DAYS, type ExpenditureEstimate, type WeightPrediction } from '../../patterns/expenditure'
+import { formatChange, formatShortDate } from '../../patterns/format'
 import { formatWeight, type WeightUnit } from '../../units'
 
 interface WeightEstimateCardProps {
@@ -62,7 +62,7 @@ export default function WeightEstimateCard({ prediction, weighedInToday, expendi
                   'You weighed in today, so there’s nothing to estimate.'
                 ) : (
                   <>
-                    Log food on the <Link to="/">Calories</Link> page to estimate your weight since your last weigh-in.
+                    Log food on the <Link to="/">Journal</Link> page to estimate your weight since your last weigh-in.
                   </>
                 )}
               </Typography>

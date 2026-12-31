@@ -36,7 +36,7 @@ export default function FoodEditorPage({ kind = 'basic' }: FoodEditorPageProps) 
 
   async function handleSave(food: Food) {
     await saveFood(food)
-    navigate('/foods')
+    navigate('/pantry')
   }
 
   return (

@@ -5,7 +5,7 @@ export interface DailyNetCalories {
   date: IsoDate
   eaten: number
   burned: number
-  /** Eaten minus burned, each rounded first, as the Calories page shows it. */
+  /** Eaten minus burned, each rounded first, as the Journal page shows it. */
   net: number
 }
 

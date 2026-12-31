@@ -98,15 +98,15 @@ async function chooseIngredient(user: ReturnType<typeof userEvent.setup>, index:
   await user.type(screen.getByRole('spinbutton', { name: `Amount ${index}` }), amount)
 }
 
-describe('FoodsPage', () => {
+describe('PantryPage', () => {
   it('shows an empty state', async () => {
-    renderAppAt('/foods')
+    renderAppAt('/pantry')
     expect(await screen.findByText(/No foods yet/)).toBeInTheDocument()
   })
 
   it('adds a food with a unit', async () => {
     const user = userEvent.setup()
-    const { router } = renderAppAt('/foods')
+    const { router } = renderAppAt('/pantry')
 
     await user.click(await screen.findByRole('link', { name: 'Add food' }))
     await user.type(await screen.findByRole('textbox', { name: /Name/ }), '2% milk')
@@ -114,7 +114,7 @@ describe('FoodsPage', () => {
     await fillNutrition(user, { calories: '122', protein: '8.1', carbs: '12', fat: '4.8', fiber: '0' })
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/foods'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/pantry'))
     expect(await foodRow('2% milk')).toHaveTextContent('1 cup · 122 cal8.1 g protein · 12 g carbs · 4.8 g fat · 0 g fiber')
     const [saved] = await listFoods()
     expect(saved).toMatchObject({
@@ -132,7 +132,7 @@ describe('FoodsPage', () => {
 
   it('adds a food that is its own unit', async () => {
     const user = userEvent.setup()
-    renderAppAt('/foods/new')
+    renderAppAt('/pantry/new')
 
     await user.type(await screen.findByRole('textbox', { name: /Name/ }), 'Banana')
     await fillNutrition(user, { calories: '105', protein: '1.3', carbs: '27', fat: '0.4', fiber: '3.1' })
@@ -143,7 +143,7 @@ describe('FoodsPage', () => {
 
   it('requires a name and calories before saving', async () => {
     const user = userEvent.setup()
-    renderAppAt('/foods/new')
+    renderAppAt('/pantry/new')
     const save = await screen.findByRole('button', { name: 'Save' })
     expect(save).toBeDisabled()
 
@@ -155,7 +155,7 @@ describe('FoodsPage', () => {
 
   it('saves macros left blank as 0', async () => {
     const user = userEvent.setup()
-    renderAppAt('/foods/new')
+    renderAppAt('/pantry/new')
 
     await user.type(await screen.findByRole('textbox', { name: /Name/ }), 'Black coffee')
     await fillNutrition(user, { calories: '2', protein: '0.3' })
@@ -170,7 +170,7 @@ describe('FoodsPage', () => {
     const user = userEvent.setup()
     await saveSettings({ ...defaultSettings, untrackedMacros: ['carbsG', 'fiberG'] })
     await seed(milk)
-    renderAppAt('/foods')
+    renderAppAt('/pantry')
 
     expect(await foodRow('2% milk')).toHaveTextContent('1 cup · 122 cal8.1 g protein · 4.8 g fat')
     expect(await foodRow('2% milk')).not.toHaveTextContent('carbs')
@@ -191,7 +191,7 @@ describe('FoodsPage', () => {
   it('shows only calories when no macros are tracked', async () => {
     await saveSettings({ ...defaultSettings, untrackedMacros: ['proteinG', 'carbsG', 'fatG', 'fiberG'] })
     await seed(milk)
-    renderAppAt('/foods')
+    renderAppAt('/pantry')
 
     expect(await foodRow('2% milk')).toHaveTextContent(/^2% milk1 cup · 122 cal$/)
   })
@@ -199,7 +199,7 @@ describe('FoodsPage', () => {
   it('edits an existing food, which updates recipes that use it', async () => {
     const user = userEvent.setup()
     await seed(banana, milk, smoothie)
-    renderAppAt('/foods')
+    renderAppAt('/pantry')
 
     await user.click(await screen.findByRole('link', { name: /^Banana/ }))
     const calories = await screen.findByRole('spinbutton', { name: /Calories per serving/ })
@@ -214,7 +214,7 @@ describe('FoodsPage', () => {
   it('builds a recipe from other foods and totals its nutrition', async () => {
     const user = userEvent.setup()
     await seed(banana, milk, peanutButter, flax)
-    const { router } = renderAppAt('/foods')
+    const { router } = renderAppAt('/pantry')
 
     await user.click(await screen.findByRole('link', { name: 'Add recipe' }))
     await user.type(await screen.findByRole('textbox', { name: /Name/ }), 'Smoothie')
@@ -229,7 +229,7 @@ describe('FoodsPage', () => {
     expect(screen.getByText('Total: 705 cal · 28.8 g protein · 61 g carbs · 42.6 g fat · 9 g fiber')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/foods'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/pantry'))
     expect(await foodRow('Smoothie')).toHaveTextContent('Recipe · 705 cal28.8 g protein · 61 g carbs · 42.6 g fat · 9 g fiber')
     const saved = (await listFoods()).find((food) => food.name === 'Smoothie')
     expect(saved).toMatchObject({
@@ -247,7 +247,7 @@ describe('FoodsPage', () => {
   it('shows per-serving nutrition for a recipe that makes several servings', async () => {
     const user = userEvent.setup()
     await seed(banana)
-    renderAppAt('/foods/new-recipe')
+    renderAppAt('/pantry/new-recipe')
 
     await user.type(await screen.findByRole('textbox', { name: /Name/ }), 'Banana bread')
     const servings = screen.getByRole('spinbutton', { name: /Servings/ })
@@ -263,7 +263,7 @@ describe('FoodsPage', () => {
     const user = userEvent.setup()
     await saveSettings({ ...defaultSettings, untrackedMacros: ['proteinG', 'fatG'] })
     await seed(banana)
-    renderAppAt('/foods/new-recipe')
+    renderAppAt('/pantry/new-recipe')
 
     await chooseIngredient(user, 1, 'Banana', '2')
 
@@ -273,7 +273,7 @@ describe('FoodsPage', () => {
   it("doesn't offer a recipe as its own ingredient", async () => {
     const user = userEvent.setup()
     await seed(banana, milk, smoothie)
-    renderAppAt('/foods/smoothie')
+    renderAppAt('/pantry/smoothie')
 
     await user.click(await screen.findByRole('button', { name: 'Add ingredient' }))
     await user.click(screen.getByRole('combobox', { name: 'Ingredient 3' }))
@@ -283,14 +283,14 @@ describe('FoodsPage', () => {
   })
 
   it('asks for foods before building a recipe', async () => {
-    renderAppAt('/foods/new-recipe')
+    renderAppAt('/pantry/new-recipe')
     expect(await screen.findByText(/Add some foods first/)).toBeInTheDocument()
   })
 
   it('filters the list by name', async () => {
     const user = userEvent.setup()
     await seed(banana, milk, peanutButter)
-    renderAppAt('/foods')
+    renderAppAt('/pantry')
 
     await user.type(await screen.findByRole('searchbox', { name: 'Search foods' }), 'BUTTER')
 
@@ -302,7 +302,7 @@ describe('FoodsPage', () => {
   it('deletes a food and restores it with Undo', async () => {
     const user = userEvent.setup()
     await seed(banana, milk)
-    renderAppAt('/foods')
+    renderAppAt('/pantry')
 
     await user.click(await screen.findByRole('button', { name: 'Delete Banana' }))
     expect(await screen.findByText('Deleted Banana')).toBeInTheDocument()
@@ -318,7 +318,7 @@ describe('FoodsPage', () => {
   it("won't delete a food that a recipe uses", async () => {
     const user = userEvent.setup()
     await seed(banana, milk, smoothie)
-    renderAppAt('/foods')
+    renderAppAt('/pantry')
 
     await user.click(await screen.findByRole('button', { name: 'Delete Banana' }))
 
@@ -330,7 +330,7 @@ describe('FoodsPage', () => {
   it('says when a food can’t be deleted, and keeps it', async () => {
     const user = userEvent.setup()
     await seed(banana, milk)
-    renderAppAt('/foods')
+    renderAppAt('/pantry')
     const remove = await screen.findByRole('button', { name: 'Delete Banana' })
     await breakDb()
 
@@ -347,7 +347,7 @@ describe('FoodsPage', () => {
     await screen.findByText('Nothing logged yet today.')
     await breakDb()
 
-    await user.click(screen.getByRole('link', { name: 'Foods' }))
+    await user.click(screen.getByRole('link', { name: 'Pantry' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load your foods.')
   })

@@ -1,16 +1,16 @@
 import type { ReactElement } from 'react'
 import type { RouteObject } from 'react-router'
-import FitnessCenterIcon from '@mui/icons-material/FitnessCenter'
-import LunchDiningIcon from '@mui/icons-material/LunchDining'
+import DirectionsWalkIcon from '@mui/icons-material/DirectionsWalk'
+import MenuBookIcon from '@mui/icons-material/MenuBook'
 import MonitorWeightIcon from '@mui/icons-material/MonitorWeight'
 import RestaurantIcon from '@mui/icons-material/Restaurant'
 import SettingsIcon from '@mui/icons-material/Settings'
 import ShowChartIcon from '@mui/icons-material/ShowChart'
 import AppLayout from './components/AppLayout'
-import CaloriesPage from './pages/CaloriesPage'
-import ExercisesPage from './pages/ExercisesPage'
+import JournalPage from './pages/JournalPage'
+import ActivityPage from './pages/ActivityPage'
 import FoodEditorPage from './pages/FoodEditorPage'
-import FoodsPage from './pages/FoodsPage'
+import PantryPage from './pages/PantryPage'
 import LogFoodPage from './pages/LogFoodPage'
 import NotFoundPage from './pages/NotFoundPage'
 import RouteErrorPage from './pages/RouteErrorPage'
@@ -29,11 +29,11 @@ export interface NavItem {
 
 /** Top-level destinations shown in the bottom navigation, in display order. */
 export const navItems: NavItem[] = [
-  { path: '/', label: 'Calories', icon: <LunchDiningIcon />, childPaths: ['/log-food'], dated: true },
-  { path: '/exercises', label: 'Exercises', icon: <FitnessCenterIcon />, dated: true },
+  { path: '/', label: 'Journal', icon: <MenuBookIcon />, childPaths: ['/log-food'], dated: true },
+  { path: '/activity', label: 'Activity', icon: <DirectionsWalkIcon />, dated: true },
   { path: '/weight', label: 'Weight', icon: <MonitorWeightIcon />, dated: true },
-  { path: '/trends', label: 'Trends', icon: <ShowChartIcon /> },
-  { path: '/foods', label: 'Foods', icon: <RestaurantIcon /> },
+  { path: '/patterns', label: 'Patterns', icon: <ShowChartIcon /> },
+  { path: '/pantry', label: 'Pantry', icon: <RestaurantIcon /> },
   { path: '/settings', label: 'Settings', icon: <SettingsIcon /> },
 ]
 
@@ -43,16 +43,16 @@ export const routes: RouteObject[] = [
     element: <AppLayout />,
     errorElement: <RouteErrorPage />,
     children: [
-      { index: true, element: <CaloriesPage /> },
+      { index: true, element: <JournalPage /> },
       { path: 'log-food', element: <LogFoodPage /> },
       { path: 'weight', element: <WeightPage /> },
       // Loaded on first visit: the charting library is large and only this page uses it.
-      { path: 'trends', lazy: async () => ({ Component: (await import('./pages/TrendsPage')).default }) },
-      { path: 'foods', element: <FoodsPage /> },
-      { path: 'foods/new', element: <FoodEditorPage kind="basic" /> },
-      { path: 'foods/new-recipe', element: <FoodEditorPage kind="recipe" /> },
-      { path: 'foods/:foodId', element: <FoodEditorPage /> },
-      { path: 'exercises', element: <ExercisesPage /> },
+      { path: 'patterns', lazy: async () => ({ Component: (await import('./pages/PatternsPage')).default }) },
+      { path: 'pantry', element: <PantryPage /> },
+      { path: 'pantry/new', element: <FoodEditorPage kind="basic" /> },
+      { path: 'pantry/new-recipe', element: <FoodEditorPage kind="recipe" /> },
+      { path: 'pantry/:foodId', element: <FoodEditorPage /> },
+      { path: 'activity', element: <ActivityPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

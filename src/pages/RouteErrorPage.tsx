@@ -36,7 +36,7 @@ export default function RouteErrorPage() {
           {/* In case this page keeps failing, a way back to one that works. */}
           {!updated && (
             <Button size="large" onClick={() => window.location.assign('/')}>
-              Go to Calories
+              Go to Journal
             </Button>
           )}
         </Stack>

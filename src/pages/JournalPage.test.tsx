@@ -63,7 +63,7 @@ async function chooseFood(user: ReturnType<typeof userEvent.setup>, name: string
   await user.click(await screen.findByRole('option', { name }))
 }
 
-describe('CaloriesPage', () => {
+describe('JournalPage', () => {
   it('shows an empty day', async () => {
     renderAppAt('/')
     expect(await screen.findByText('Nothing logged yet today.')).toBeInTheDocument()
@@ -317,7 +317,7 @@ describe('CaloriesPage', () => {
     it('says so when the entry no longer exists', async () => {
       renderAppAt('/log-food?entry=gone')
       expect(await screen.findByText('This entry was deleted.')).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'Back to Calories' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Back to Journal' })).toBeInTheDocument()
     })
   })
 
@@ -334,9 +334,9 @@ describe('CaloriesPage', () => {
     expect(screen.getByLabelText('Calories eaten')).toHaveTextContent('190 cal')
   })
 
-  it('keeps the Calories tab selected while logging food', async () => {
+  it('keeps the Journal tab selected while logging food', async () => {
     renderAppAt('/log-food')
-    expect(await screen.findByRole('link', { name: 'Calories' })).toHaveClass('Mui-selected')
+    expect(await screen.findByRole('link', { name: 'Journal' })).toHaveClass('Mui-selected')
   })
 
   it('starts on today and cannot go into the future', async () => {
@@ -409,7 +409,7 @@ describe('CaloriesPage', () => {
       nextMorning()
       expect(await screen.findByRole('button', { name: 'Back to today' })).toBeInTheDocument()
       await user.click(screen.getByRole('link', { name: 'Log food' }))
-      await user.click(screen.getByRole('link', { name: 'Calories' }))
+      await user.click(screen.getByRole('link', { name: 'Journal' }))
       expect(await screen.findByLabelText('Date')).toHaveValue('2026-12-27')
 
       await user.click(screen.getByRole('button', { name: 'Back to today' }))

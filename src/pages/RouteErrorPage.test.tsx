@@ -23,16 +23,16 @@ describe('the error screen', () => {
   it('says the app was updated when a page’s code is gone after an update', async () => {
     renderWithPage({
       path: 'charts',
-      lazy: () => Promise.reject(new TypeError('Failed to fetch dynamically imported module: /assets/TrendsPage-abc123.js')),
+      lazy: () => Promise.reject(new TypeError('Failed to fetch dynamically imported module: /assets/PatternsPage-abc123.js')),
     })
 
     expect(await screen.findByRole('heading', { name: 'Give It Time was updated' })).toBeInTheDocument()
     expect(screen.getByText('Reload to finish updating. Your data hasn’t been changed.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Go to Calories' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Go to Journal' })).not.toBeInTheDocument()
   })
 
-  it('offers Reload, or a way back to Calories, when a page crashes', async () => {
+  it('offers Reload, or a way back to Journal, when a page crashes', async () => {
     function Broken(): never {
       throw new Error('bug')
     }
@@ -41,6 +41,6 @@ describe('the error screen', () => {
     expect(await screen.findByRole('heading', { name: 'Something went wrong' })).toBeInTheDocument()
     expect(screen.getByText('Reload to try again. Your data hasn’t been changed.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Go to Calories' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Go to Journal' })).toBeInTheDocument()
   })
 })
