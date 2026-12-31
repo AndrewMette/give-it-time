@@ -6,6 +6,7 @@ import { useState, type FormEvent } from 'react'
 import type { Profile } from '../../db/db'
 import { loadProfile, saveProfile } from '../../db/profile'
 import { useSettings } from '../../settings/SettingsContext'
+import { distanceUnitFor } from '../../units'
 import AppSnackbar from '../AppSnackbar'
 import LoadProblem from '../LoadProblem'
 import { useLoad } from '../useLoad'
@@ -24,10 +25,10 @@ export default function ProfileSettings() {
 
 function ProfileForm({ initial }: { initial: Profile | undefined }) {
   const [saved, setSaved] = useState(initial)
-  const unit = useSettings().settings.distanceUnit
+  const unit = distanceUnitFor(useSettings().settings.unitSystem)
   const [values, setValues] = useState(() => initialProfileValues(saved))
   const [noticeOpen, setNoticeOpen] = useState(false)
-  // Show the saved profile again in the new unit when the distance unit changes (dropping unsaved edits).
+  // Show the saved profile again in the new unit when the units change (dropping unsaved edits).
   const [shownUnit, setShownUnit] = useState(unit)
   if (shownUnit !== unit) {
     setShownUnit(unit)

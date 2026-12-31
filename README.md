@@ -11,7 +11,7 @@ All data stays on the device in IndexedDB; there is no backend or account. Setti
 - **Weight**: one weigh-in per day, with history.
 - **Patterns**: charts of weight, net calories and each tracked macro (7-day averages) over 1 to 12 months, plus an estimate of your daily burn and predicted weight, learned from what you log.
 - **Pantry**: saved foods with nutrition per serving, and recipes built from them.
-- **Settings**: units (lb/kg, mi/km), which macros to track, your profile (for calorie estimates), backup, import and delete all data.
+- **Settings**: units (imperial or metric), which macros to track, your profile (for calorie estimates), backup, import and delete all data.
 
 ## Stack
 

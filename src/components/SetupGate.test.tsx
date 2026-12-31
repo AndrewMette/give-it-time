@@ -53,7 +53,7 @@ describe('first weight', () => {
 
     expect(await screen.findByText('82.5 kg')).toBeInTheDocument()
     expect((await listWeightEntries())[0].weightKg).toBe(82.5)
-    await waitFor(async () => expect((await loadSettings()).weightUnit).toBe('kg'))
+    await waitFor(async () => expect((await loadSettings()).unitSystem).toBe('metric'))
   })
 
   it('skips straight to the app when a weight is already recorded', async () => {
@@ -91,6 +91,18 @@ describe('profile', () => {
     expect(saved?.heightCm).toBeCloseTo(177.8)
   })
 
+  it('asks for height in centimeters after the weight was entered in kilograms', async () => {
+    const user = userEvent.setup()
+    renderAppAt('/pantry', { requireSetup: true })
+
+    await user.click(await screen.findByRole('button', { name: 'Kilograms (kg)' }))
+    await user.type(screen.getByRole('spinbutton', { name: /Current weight/ }), '82.5')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(await screen.findByRole('button', { name: 'Centimeters' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('spinbutton', { name: 'Centimeters' })).toBeInTheDocument()
+  })
+
   it('asks only for the profile when a weight is already recorded', async () => {
     await saveWeightEntry({ date: '2026-12-01', weightKg: 80 })
     renderAppAt('/pantry', { requireSetup: true })
@@ -108,7 +120,7 @@ describe('profile', () => {
     await user.click(screen.getByRole('button', { name: 'Centimeters' }))
     const cm = screen.getByRole('spinbutton', { name: 'Centimeters' })
     expect(cm).toHaveValue(183)
-    await waitFor(async () => expect((await loadSettings()).distanceUnit).toBe('km'))
+    await waitFor(async () => expect((await loadSettings()).unitSystem).toBe('metric'))
 
     await user.clear(cm)
     await user.type(cm, '165')
@@ -122,7 +134,7 @@ describe('profile', () => {
 
   it('explains a height or date of birth that cannot be right', async () => {
     const user = userEvent.setup()
-    await saveSettings({ ...defaultSettings, distanceUnit: 'km' })
+    await saveSettings({ ...defaultSettings, unitSystem: 'metric' })
     await saveWeightEntry({ date: '2026-12-01', weightKg: 80 })
     renderAppAt('/pantry', { requireSetup: true })
 
@@ -146,7 +158,7 @@ describe('profile', () => {
 
 describe('importing a backup instead', () => {
   async function backupFile({ withProfile }: { withProfile: boolean }) {
-    await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
+    await saveSettings({ ...defaultSettings, unitSystem: 'metric' })
     await saveWeightEntry({ date: '2026-12-01', weightKg: 75 })
     if (withProfile) await saveProfile(profile)
     const text = JSON.stringify(await exportBackup())
@@ -164,7 +176,7 @@ describe('importing a backup instead', () => {
 
     expect(await screen.findByRole('heading', { name: 'Weight' })).toBeInTheDocument()
     expect(await loadProfile()).toEqual(profile)
-    expect((await loadSettings()).weightUnit).toBe('kg')
+    expect((await loadSettings()).unitSystem).toBe('metric')
   })
 
   it('still asks for what the backup is missing', async () => {

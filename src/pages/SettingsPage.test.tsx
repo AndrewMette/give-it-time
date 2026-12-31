@@ -21,34 +21,25 @@ describe('SettingsPage', () => {
     expect(await screen.findByText(`Give It Time ${version}`)).toBeInTheDocument()
   })
 
-  it('defaults the weight unit to pounds', async () => {
+  it('defaults to imperial units', async () => {
     renderAppAt('/settings')
-    expect(await screen.findByRole('radio', { name: 'Pounds (lb)' })).toBeChecked()
+    expect(await screen.findByRole('radio', { name: 'Imperial (lb, mi, ft, in)' })).toBeChecked()
   })
 
-  it('shows the saved weight unit', async () => {
-    await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
+  it('shows the saved units', async () => {
+    await saveSettings({ ...defaultSettings, unitSystem: 'metric' })
     renderAppAt('/settings')
-    expect(await screen.findByRole('radio', { name: 'Kilograms (kg)' })).toBeChecked()
+    expect(await screen.findByRole('radio', { name: 'Metric (kg, km, m, cm)' })).toBeChecked()
   })
 
-  it('saves a new weight unit when selected', async () => {
+  it('saves new units when selected', async () => {
     const user = userEvent.setup()
     renderAppAt('/settings')
 
-    await user.click(await screen.findByRole('radio', { name: 'Kilograms (kg)' }))
+    await user.click(await screen.findByRole('radio', { name: 'Metric (kg, km, m, cm)' }))
 
-    expect(screen.getByRole('radio', { name: 'Kilograms (kg)' })).toBeChecked()
-    await waitFor(async () => expect(await loadSettings()).toEqual({ ...defaultSettings, weightUnit: 'kg' }))
-  })
-
-  it('defaults distances to miles and saves kilometers when selected', async () => {
-    const user = userEvent.setup()
-    renderAppAt('/settings')
-
-    expect(await screen.findByRole('radio', { name: 'Imperial (mi, ft, in)' })).toBeChecked()
-    await user.click(screen.getByRole('radio', { name: 'Metric (km, m, cm)' }))
-    await waitFor(async () => expect(await loadSettings()).toEqual({ ...defaultSettings, distanceUnit: 'km' }))
+    expect(screen.getByRole('radio', { name: 'Metric (kg, km, m, cm)' })).toBeChecked()
+    await waitFor(async () => expect(await loadSettings()).toEqual({ ...defaultSettings, unitSystem: 'metric' }))
   })
 
   it('shows the profile and saves changes to it', async () => {
@@ -76,12 +67,12 @@ describe('SettingsPage', () => {
     expect(saved?.heightCm).toBeCloseTo(180.34)
   })
 
-  it('shows the height in centimeters after switching to kilometers', async () => {
+  it('shows the height in centimeters after switching to metric', async () => {
     const user = userEvent.setup()
     await saveProfile({ heightCm: 177.8, birthDate: '1990-05-14', sex: 'female' })
     renderAppAt('/settings')
 
-    await user.click(await screen.findByRole('radio', { name: 'Metric (km, m, cm)' }))
+    await user.click(await screen.findByRole('radio', { name: 'Metric (kg, km, m, cm)' }))
     expect(screen.getByRole('spinbutton', { name: 'Centimeters' })).toHaveValue(178)
     expect(screen.queryByRole('spinbutton', { name: 'Feet' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
@@ -90,13 +81,13 @@ describe('SettingsPage', () => {
   it('puts a setting back and says so when it can’t be saved', async () => {
     const user = userEvent.setup()
     renderAppAt('/settings')
-    const kilograms = await screen.findByRole('radio', { name: 'Kilograms (kg)' })
+    const metric = await screen.findByRole('radio', { name: 'Metric (kg, km, m, cm)' })
     await breakDb()
 
-    await user.click(kilograms)
+    await user.click(metric)
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/^Couldn’t save that setting\./)
-    expect(screen.getByRole('radio', { name: 'Pounds (lb)' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Imperial (lb, mi, ft, in)' })).toBeChecked()
   })
 
   it('turns on asking for added weight', async () => {
@@ -131,7 +122,7 @@ describe('SettingsPage', () => {
 
   describe('delete all data', () => {
     beforeEach(async () => {
-      await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
+      await saveSettings({ ...defaultSettings, unitSystem: 'metric' })
       await saveWeightEntry({ date: '2026-12-20', weightKg: 82 })
       await saveFood({
         id: 'banana',
@@ -161,7 +152,7 @@ describe('SettingsPage', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
       expect(await listWeightEntries()).toHaveLength(1)
       expect(await listFoods()).toHaveLength(1)
-      expect(await loadSettings()).toEqual({ ...defaultSettings, weightUnit: 'kg' })
+      expect(await loadSettings()).toEqual({ ...defaultSettings, unitSystem: 'metric' })
     })
 
     it('erases weights, foods, logged food, exercises, the profile and settings once confirmed', async () => {
@@ -170,8 +161,8 @@ describe('SettingsPage', () => {
       await saveFoodLogEntry({ id: 'f1', date: todayIso(), name: 'Latte', loggedAt: 1, calories: 190, proteinG: 12, carbsG: 0, fatG: 0, fiberG: 0 })
       await saveExerciseLogEntry({ id: 'e1', date: todayIso(), activity: 'other', label: 'Tennis', minutes: 0, caloriesBurned: 410, loggedAt: 1 })
       renderAppAt('/settings')
-      expect(await screen.findByRole('spinbutton', { name: 'Feet' })).toHaveValue(5)
-      expect(await screen.findByRole('radio', { name: 'Kilograms (kg)' })).toBeChecked()
+      expect(await screen.findByRole('spinbutton', { name: 'Centimeters' })).toHaveValue(165)
+      expect(await screen.findByRole('radio', { name: 'Metric (kg, km, m, cm)' })).toBeChecked()
 
       await user.click(screen.getByRole('button', { name: 'Delete all data' }))
       await user.click(
@@ -180,7 +171,7 @@ describe('SettingsPage', () => {
 
       expect(await screen.findByText('All data deleted')).toBeInTheDocument()
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-      expect(screen.getByRole('radio', { name: 'Pounds (lb)' })).toBeChecked()
+      expect(screen.getByRole('radio', { name: 'Imperial (lb, mi, ft, in)' })).toBeChecked()
       expect(await listWeightEntries()).toEqual([])
       expect(await listFoods()).toEqual([])
       expect(await listFoodLogEntries(todayIso())).toEqual([])
@@ -202,7 +193,7 @@ describe('SettingsPage', () => {
 
   describe('export and import', () => {
     async function backupFile(name = 'backup.json') {
-      await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
+      await saveSettings({ ...defaultSettings, unitSystem: 'metric' })
       await saveWeightEntry({ date: '2026-12-01', weightKg: 75 })
       await saveWeightEntry({ date: '2026-12-15', weightKg: 74 })
       await saveProfile({ heightCm: 165, birthDate: '1985-01-02', sex: 'female' })
@@ -240,7 +231,7 @@ describe('SettingsPage', () => {
       await saveWeightEntry({ date: '2026-12-27', weightKg: 90 })
       await saveProfile({ heightCm: 190, birthDate: '1970-03-03', sex: 'male' })
       renderAppAt('/settings')
-      expect(await screen.findByRole('radio', { name: 'Pounds (lb)' })).toBeChecked()
+      expect(await screen.findByRole('radio', { name: 'Imperial (lb, mi, ft, in)' })).toBeChecked()
 
       await user.upload(screen.getByLabelText('Import data'), file)
       const dialog = await screen.findByRole('dialog', { name: 'Replace all data?' })
@@ -250,7 +241,7 @@ describe('SettingsPage', () => {
       expect(await screen.findByText('Data imported')).toBeInTheDocument()
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
       // Settings and the profile form show the backup's, without leaving the page.
-      expect(screen.getByRole('radio', { name: 'Kilograms (kg)' })).toBeChecked()
+      expect(screen.getByRole('radio', { name: 'Metric (kg, km, m, cm)' })).toBeChecked()
       expect(await screen.findByRole('button', { name: 'Female' })).toHaveAttribute('aria-pressed', 'true')
       expect((await listWeightEntries()).map((entry) => entry.date)).toEqual(['2026-12-01', '2026-12-15'])
     })

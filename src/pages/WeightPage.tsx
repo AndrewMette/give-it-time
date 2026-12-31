@@ -11,6 +11,7 @@ import type { IsoDate, WeightEntry } from '../db/db'
 import { deleteWeightEntry, listWeightEntriesNewestFirst, saveWeightEntry } from '../db/weightEntries'
 import { useAttempt } from '../errors/ErrorNoticeContext'
 import { useSettings } from '../settings/SettingsContext'
+import { weightUnitFor } from '../units'
 
 export default function WeightPage() {
   const { settings } = useSettings()
@@ -47,14 +48,14 @@ export default function WeightPage() {
         <Typography variant="h5" component="h1">
           Weight
         </Typography>
-        <WeightEntryForm weightUnit={settings.weightUnit} existingEntries={entries ?? []} onSave={handleSave} />
+        <WeightEntryForm weightUnit={weightUnitFor(settings.unitSystem)} existingEntries={entries ?? []} onSave={handleSave} />
       </Stack>
       <Stack spacing={1}>
         <Typography variant="h6" component="h2">
           History
         </Typography>
         {failed && <LoadProblem what="your weights" error={error} onRetry={retry} />}
-        {entries && <WeightHistoryList entries={entries} weightUnit={settings.weightUnit} onDelete={handleDelete} />}
+        {entries && <WeightHistoryList entries={entries} weightUnit={weightUnitFor(settings.unitSystem)} onDelete={handleDelete} />}
       </Stack>
       <AppSnackbar
         key={lastDeleted?.id}

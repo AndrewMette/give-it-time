@@ -29,7 +29,7 @@ import { estimateExpenditure, predictWeight } from '../patterns/expenditure'
 import { formatChange, formatShortDate, toLocalDate } from '../patterns/format'
 import { rollingAverage, type DatedValue } from '../patterns/rollingAverage'
 import { tickDates, type TickStep } from '../patterns/ticks'
-import { fromKg } from '../units'
+import { fromKg, weightUnitFor } from '../units'
 
 
 /** Daily calories and macros swing too much to read, so their lines show a weekly average. */
@@ -285,7 +285,8 @@ function PatternChartView({ title, onShowChart, series, shows, onToggle, yAxes, 
 export default function PatternsPage() {
   const { settings, updateSettings } = useSettings()
   // The range, chart and hidden lines are settings so they're kept when leaving the page and coming back.
-  const { weightUnit, hiddenPatternLines } = settings
+  const { hiddenPatternLines } = settings
+  const weightUnit = weightUnitFor(settings.unitSystem)
   // An "All" range was once offered; a saved one falls back to the default.
   const savedRange = ranges.find((option) => option.value === settings.patternRange) ?? ranges.find((option) => option.value === defaultSettings.patternRange)!
   const macros = trackedMacros(settings)

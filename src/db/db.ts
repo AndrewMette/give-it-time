@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { ActivityId } from '../exercises/activities'
-import type { DistanceUnit, WeightUnit } from '../units'
+import type { UnitSystem } from '../units'
 
 export const DB_NAME = 'give-it-time'
 export const DB_VERSION = 8
@@ -29,9 +29,8 @@ export interface Profile {
 }
 
 export interface Settings {
-  weightUnit: WeightUnit
-  /** For exercise distances (and speeds). */
-  distanceUnit: DistanceUnit
+  /** Units for every weight, distance, speed and height (see `weightUnitFor` and `distanceUnitFor`). */
+  unitSystem: UnitSystem
   /**
    * Macros the user has turned off. Stored as the ones *not* tracked so that any macro added
    * in the future is tracked by default without migrating saved settings.

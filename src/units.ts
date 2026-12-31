@@ -1,11 +1,19 @@
+/** The user's one choice of units: imperial (lb, mi, ft, in) or metric (kg, km, m, cm), for every weight, distance and height. */
+export type UnitSystem = 'imperial' | 'metric'
+
+export const unitSystemLabels: Record<UnitSystem, string> = {
+  imperial: 'Imperial (lb, mi, ft, in)',
+  metric: 'Metric (kg, km, m, cm)',
+}
+
 export type WeightUnit = 'lb' | 'kg'
 
-export const KG_PER_LB = 0.45359237
-
-export const weightUnitLabels: Record<WeightUnit, string> = {
-  lb: 'Pounds (lb)',
-  kg: 'Kilograms (kg)',
+/** The unit weights are entered and shown in. */
+export function weightUnitFor(system: UnitSystem): WeightUnit {
+  return system === 'imperial' ? 'lb' : 'kg'
 }
+
+export const KG_PER_LB = 0.45359237
 
 /** Converts a weight entered in the given unit to kilograms, the unit weights are stored in. */
 export function toKg(value: number, unit: WeightUnit): number {
@@ -22,17 +30,17 @@ export function formatWeight(weightKg: number, unit: WeightUnit): string {
   return `${fromKg(weightKg, unit).toFixed(1)} ${unit}`
 }
 
+/** Miles with feet (and inches for body height), or kilometers with meters (and centimeters). */
 export type DistanceUnit = 'mi' | 'km'
+
+/** The unit distances are entered and shown in, which also sets the unit for heights. */
+export function distanceUnitFor(system: UnitSystem): DistanceUnit {
+  return system === 'imperial' ? 'mi' : 'km'
+}
 
 export const KM_PER_MI = 1.609344
 
 export const M_PER_FT = 0.3048
-
-/** The setting covers every scale: miles with feet (and inches for body height), or kilometers with meters (and centimeters). */
-export const distanceUnitLabels: Record<DistanceUnit, string> = {
-  mi: 'Imperial (mi, ft, in)',
-  km: 'Metric (km, m, cm)',
-}
 
 export type ElevationUnit = 'ft' | 'm'
 

@@ -55,6 +55,8 @@ import {
   toKg,
   toKm,
   toMeters,
+  distanceUnitFor,
+  weightUnitFor,
   type DistanceUnit,
   type WeightUnit,
 } from '../units'
@@ -121,7 +123,9 @@ function describeEntry(entry: ExerciseLogEntry, distanceUnit: DistanceUnit, weig
 export default function ActivityPage() {
   const { date, isToday } = useLogDate()
   const attempt = useAttempt()
-  const { weightUnit, distanceUnit, showAddedWeight } = useSettings().settings
+  const { unitSystem, showAddedWeight } = useSettings().settings
+  const weightUnit = weightUnitFor(unitSystem)
+  const distanceUnit = distanceUnitFor(unitSystem)
   const { data: current, error: loadError, failed, reload, retry } = useLoad(useCallback(() => loadDay(date), [date]))
   const [activityId, setActivityId] = useState<ActivityId>(activities[0].id)
   const [variantId, setVariantId] = useState<string | undefined>(undefined)

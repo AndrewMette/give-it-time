@@ -16,7 +16,7 @@ async function seed() {
   await saveFoodLogEntry({ id: 'f1', date: '2026-12-20', name: 'Latte', loggedAt: 1, calories: 190, proteinG: 12, carbsG: 0, fatG: 0, fiberG: 0 })
   await saveExerciseLogEntry({ id: 'e1', date: '2026-12-20', activity: 'other', label: 'Tennis', minutes: 0, caloriesBurned: 410, loggedAt: 1 })
   await saveProfile({ heightCm: 180, birthDate: '1990-05-14', sex: 'male' })
-  await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
+  await saveSettings({ ...defaultSettings, unitSystem: 'metric' })
 }
 
 describe('backups', () => {
@@ -43,7 +43,7 @@ describe('backups', () => {
     expect((await listFoodLogEntries('2026-12-20')).map((entry) => entry.name)).toEqual(['Latte'])
     expect((await listExerciseLogEntries('2026-12-20')).map((entry) => entry.label)).toEqual(['Tennis'])
     expect(await loadProfile()).toEqual({ heightCm: 180, birthDate: '1990-05-14', sex: 'male' })
-    expect((await loadSettings()).weightUnit).toBe('kg')
+    expect((await loadSettings()).unitSystem).toBe('metric')
   })
 
   it('import an empty backup as no data at all', async () => {
@@ -137,10 +137,10 @@ describe('parseBackup', () => {
 
   it('drops settings it doesn’t recognize, so those take their defaults', async () => {
     const backup = parseBackup(
-      withRecords({ settings: [{ key: 'app', value: { weightUnit: 'kg', untrackedMacros: null, patternRange: 'all', hiddenTrendLines: [] } }] }),
+      withRecords({ settings: [{ key: 'app', value: { unitSystem: 'metric', untrackedMacros: null, patternRange: 'all', hiddenTrendLines: [] } }] }),
     )
-    expect(backup.stores.settings).toEqual([{ key: 'app', value: { weightUnit: 'kg' } }])
+    expect(backup.stores.settings).toEqual([{ key: 'app', value: { unitSystem: 'metric' } }])
     await importBackup(backup)
-    expect(await loadSettings()).toEqual({ ...defaultSettings, weightUnit: 'kg' })
+    expect(await loadSettings()).toEqual({ ...defaultSettings, unitSystem: 'metric' })
   })
 })

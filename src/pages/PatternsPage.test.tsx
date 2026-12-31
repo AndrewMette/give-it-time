@@ -170,7 +170,7 @@ describe('PatternsPage', () => {
   })
 
   it('charts weight and shows the change over the last 3 months by default', async () => {
-    await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
+    await saveSettings({ ...defaultSettings, unitSystem: 'metric' })
     await saveWeightEntry({ date: daysAgo(200), weightKg: 90 })
     await saveWeightEntry({ date: daysAgo(60), weightKg: 85 })
     await saveWeightEntry({ date: daysAgo(30), weightKg: 83.5 })
@@ -302,7 +302,7 @@ describe('PatternsPage', () => {
     beforeEach(() => saveProfile({ heightCm: 180, birthDate: `${Number(todayIso().slice(0, 4)) - 30}-01-01`, sex: 'male' }))
 
     it('estimates weight since the last weigh-in, filling unlogged days with the recent average', async () => {
-      await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
+      await saveSettings({ ...defaultSettings, unitSystem: 'metric' })
       await saveWeightEntry({ date: daysAgo(7), weightKg: 80 })
       // 500 under the formula's burn on the five days logged; the last two days weren't logged.
       for (const n of [7, 6, 5, 4, 3]) await logFood(daysAgo(n), 1636)
@@ -317,7 +317,7 @@ describe('PatternsPage', () => {
     })
 
     it('keeps exercise logged on a day without food, assuming the usual amount was eaten', async () => {
-      await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
+      await saveSettings({ ...defaultSettings, unitSystem: 'metric' })
       await saveWeightEntry({ date: daysAgo(7), weightKg: 80 })
       for (const n of [7, 6, 5, 4, 3]) await logFood(daysAgo(n), 1636)
       await saveExerciseLogEntry({ id: 'run', date: daysAgo(2), activity: 'other', label: 'Run', minutes: 0, caloriesBurned: 400, loggedAt: 1 })
@@ -333,7 +333,7 @@ describe('PatternsPage', () => {
     })
 
     it('blends in what it learns once there are a few weeks of data', async () => {
-      await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
+      await saveSettings({ ...defaultSettings, unitSystem: 'metric' })
       // Steady at 80 kg for four weeks on 2400 a day: the learned burn is 2400.
       for (const n of [28, 21, 14, 7, 1]) await saveWeightEntry({ date: daysAgo(n), weightKg: 80 })
       for (let n = 1; n <= 28; n++) await logFood(daysAgo(n), 2400)

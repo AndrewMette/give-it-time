@@ -111,7 +111,7 @@ describe('WeightPage', () => {
   })
 
   it('lists history most recent first in the chosen unit', async () => {
-    await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
+    await saveSettings({ ...defaultSettings, unitSystem: 'metric' })
     await saveWeightEntry({ date: '2026-12-01', weightKg: 84 })
     await saveWeightEntry({ date: '2026-12-20', weightKg: 82 })
     await saveWeightEntry({ date: '2026-12-10', weightKg: 83 })

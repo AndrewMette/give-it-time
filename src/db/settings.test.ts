@@ -10,13 +10,18 @@ describe('settings', () => {
   })
 
   it('loads what was saved', async () => {
-    const settings: Settings = { weightUnit: 'kg', distanceUnit: 'km', untrackedMacros: ['fiberG'], showAddedWeight: true, patternChart: 'macros', hiddenPatternLines: ['netCalories', 'fatG'], patternRange: '1y' }
+    const settings: Settings = { unitSystem: 'metric', untrackedMacros: ['fiberG'], showAddedWeight: true, patternChart: 'macros', hiddenPatternLines: ['netCalories', 'fatG'], patternRange: '1y' }
     await saveSettings(settings)
     expect(await loadSettings()).toEqual(settings)
   })
   it('fills in defaults for settings saved before they existed', async () => {
-    // Settings saved before macro tracking existed only had a weight unit.
-    await saveSettings({ weightUnit: 'kg' } as Settings)
-    expect(await loadSettings()).toEqual({ ...defaultSettings, weightUnit: 'kg' })
+    await saveSettings({ unitSystem: 'metric' } as Settings)
+    expect(await loadSettings()).toEqual({ ...defaultSettings, unitSystem: 'metric' })
+  })
+
+  it('leaves out settings that are no longer used', async () => {
+    // Weight and distance units were separate settings before the one unit system.
+    await saveSettings({ weightUnit: 'kg', distanceUnit: 'km', showAddedWeight: true } as unknown as Settings)
+    expect(await loadSettings()).toEqual({ ...defaultSettings, showAddedWeight: true })
   })
 })

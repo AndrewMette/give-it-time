@@ -47,7 +47,7 @@ describe('ActivityPage', () => {
 
   it('logs an exercise using the latest weight and the MET value', async () => {
     const user = userEvent.setup()
-    await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
+    await saveSettings({ ...defaultSettings, unitSystem: 'metric' })
     await saveWeightEntry({ date: addDays(todayIso(), -3), weightKg: 80 })
     renderAppAt('/activity')
 
@@ -109,7 +109,7 @@ describe('ActivityPage', () => {
 
   it('takes distance in kilometers when that is the chosen unit', async () => {
     const user = userEvent.setup()
-    await saveSettings({ ...defaultSettings, distanceUnit: 'km' })
+    await saveSettings({ ...defaultSettings, unitSystem: 'metric' })
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
     renderAppAt('/activity')
 
@@ -144,7 +144,7 @@ describe('ActivityPage', () => {
 
   it('takes elevation gain in meters with kilometers, and leaves it out when blank', async () => {
     const user = userEvent.setup()
-    await saveSettings({ ...defaultSettings, distanceUnit: 'km' })
+    await saveSettings({ ...defaultSettings, unitSystem: 'metric' })
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
     renderAppAt('/activity')
 
@@ -196,7 +196,7 @@ describe('ActivityPage', () => {
 
   it('suggests the weight carried last time, and saves none when cleared', async () => {
     const user = userEvent.setup()
-    await saveSettings({ ...defaultSettings, showAddedWeight: true, weightUnit: 'kg' })
+    await saveSettings({ ...defaultSettings, showAddedWeight: true, unitSystem: 'metric' })
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
     await saveExerciseLogEntry({
       id: 'old',
@@ -395,7 +395,7 @@ describe('ActivityPage', () => {
 
     it('loads a tapped entry into the form and saves the change in place, working out calories again', async () => {
       const user = userEvent.setup()
-      await saveSettings({ ...defaultSettings, weightUnit: 'kg' })
+      await saveSettings({ ...defaultSettings, unitSystem: 'metric' })
       await saveWeightEntry({ date: todayIso(), weightKg: 80 })
       await saveExerciseLogEntry(jog)
       await saveExerciseLogEntry(tennis)

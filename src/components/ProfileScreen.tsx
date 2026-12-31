@@ -8,27 +8,28 @@ import Typography from '@mui/material/Typography'
 import { useState, type FormEvent } from 'react'
 import { saveProfile } from '../db/profile'
 import { useSettings } from '../settings/SettingsContext'
-import type { DistanceUnit } from '../units'
+import { distanceUnitFor, type UnitSystem } from '../units'
 import ProfileFields from './profile/ProfileFields'
 import { convertHeight, initialProfileValues, profileFromValues } from './profile/profileValues'
 import SetupImport from './data/SetupImport'
 import SetupLayout from './SetupLayout'
 import { useSave } from './useSave'
 
-const heightUnitLabels: Record<DistanceUnit, string> = { mi: 'Feet and inches', km: 'Centimeters' }
+// Picking the height unit picks the units used everywhere, so weights and distances follow.
+const heightUnitLabels: Record<UnitSystem, string> = { imperial: 'Feet and inches', metric: 'Centimeters' }
 
 /** Full-screen startup step for the height, date of birth and sex that weight predictions depend on. */
 export default function ProfileScreen({ onSaved, onImported }: { onSaved: () => void; onImported: () => void }) {
   const { settings, updateSettings } = useSettings()
-  const unit = settings.distanceUnit
+  const unit = distanceUnitFor(settings.unitSystem)
   const [values, setValues] = useState(() => initialProfileValues())
   const { saving, error: saveError, save } = useSave()
   const profile = profileFromValues(values, unit)
 
-  function changeUnit(next: DistanceUnit) {
-    setValues((current) => convertHeight(current, unit, next))
-    // Saved as the app-wide distance unit, which also sets how heights are shown; it can be changed later in Settings.
-    updateSettings({ distanceUnit: next })
+  function changeUnits(next: UnitSystem) {
+    setValues((current) => convertHeight(current, unit, distanceUnitFor(next)))
+    // Saved as the app-wide units; they can be changed later in Settings.
+    updateSettings({ unitSystem: next })
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -54,10 +55,10 @@ export default function ProfileScreen({ onSaved, onImported }: { onSaved: () => 
           fullWidth
           color="primary"
           aria-label="Height unit"
-          value={unit}
-          onChange={(_, next: DistanceUnit | null) => next && changeUnit(next)}
+          value={settings.unitSystem}
+          onChange={(_, next: UnitSystem | null) => next && changeUnits(next)}
         >
-          {(Object.keys(heightUnitLabels) as DistanceUnit[]).map((option) => (
+          {(Object.keys(heightUnitLabels) as UnitSystem[]).map((option) => (
             <ToggleButton key={option} value={option} sx={{ textTransform: 'none' }}>
               {heightUnitLabels[option]}
             </ToggleButton>

@@ -16,7 +16,7 @@ import ProfileSettings from '../components/profile/ProfileSettings'
 import type { Macro } from '../db/db'
 import { macroDefinitions } from '../foods/macros'
 import { useSettings } from '../settings/SettingsContext'
-import { distanceUnitLabels, weightUnitLabels, type DistanceUnit, type WeightUnit } from '../units'
+import { unitSystemLabels, type UnitSystem } from '../units'
 
 export default function SettingsPage() {
   const { settings, updateSettings } = useSettings()
@@ -34,27 +34,14 @@ export default function SettingsPage() {
         Settings
       </Typography>
       <FormControl>
-        <FormLabel id="weight-unit-label">Weight unit</FormLabel>
+        <FormLabel id="units-label">Units</FormLabel>
         <RadioGroup
-          aria-labelledby="weight-unit-label"
-          value={settings.weightUnit}
-          onChange={(_, value) => updateSettings({ weightUnit: value as WeightUnit })}
+          aria-labelledby="units-label"
+          value={settings.unitSystem}
+          onChange={(_, value) => updateSettings({ unitSystem: value as UnitSystem })}
         >
-          {(Object.keys(weightUnitLabels) as WeightUnit[]).map((unit) => (
-            <FormControlLabel key={unit} value={unit} control={<Radio />} label={weightUnitLabels[unit]} />
-          ))}
-        </RadioGroup>
-      </FormControl>
-
-      <FormControl>
-        <FormLabel id="distance-unit-label">Distance and height units</FormLabel>
-        <RadioGroup
-          aria-labelledby="distance-unit-label"
-          value={settings.distanceUnit}
-          onChange={(_, value) => updateSettings({ distanceUnit: value as DistanceUnit })}
-        >
-          {(Object.keys(distanceUnitLabels) as DistanceUnit[]).map((unit) => (
-            <FormControlLabel key={unit} value={unit} control={<Radio />} label={distanceUnitLabels[unit]} />
+          {(Object.keys(unitSystemLabels) as UnitSystem[]).map((system) => (
+            <FormControlLabel key={system} value={system} control={<Radio />} label={unitSystemLabels[system]} />
           ))}
         </RadioGroup>
       </FormControl>

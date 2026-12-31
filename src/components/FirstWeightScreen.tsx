@@ -14,7 +14,10 @@ import { useSettings } from '../settings/SettingsContext'
 import SetupImport from './data/SetupImport'
 import SetupLayout from './SetupLayout'
 import { useSave } from './useSave'
-import { toKg, weightUnitLabels, type WeightUnit } from '../units'
+import { toKg, weightUnitFor, type UnitSystem } from '../units'
+
+// Picking the weight unit picks the units used everywhere, so heights and distances follow.
+const weightUnitLabels: Record<UnitSystem, string> = { imperial: 'Pounds (lb)', metric: 'Kilograms (kg)' }
 
 interface FirstWeightScreenProps {
   onSaved: () => void
@@ -27,6 +30,7 @@ export default function FirstWeightScreen({ onSaved, onImported }: FirstWeightSc
   const { settings, updateSettings } = useSettings()
   const [weight, setWeight] = useState('')
   const { saving, error: saveError, save } = useSave()
+  const weightUnit = weightUnitFor(settings.unitSystem)
 
   const weightValue = Number(weight)
   const isValid = weight.trim() !== '' && Number.isFinite(weightValue) && weightValue > 0
@@ -34,7 +38,7 @@ export default function FirstWeightScreen({ onSaved, onImported }: FirstWeightSc
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!isValid) return
-    if (await save(() => saveWeightEntry({ date: todayIso(), weightKg: toKg(weightValue, settings.weightUnit) }))) onSaved()
+    if (await save(() => saveWeightEntry({ date: todayIso(), weightKg: toKg(weightValue, weightUnit) }))) onSaved()
   }
 
   return (
@@ -54,13 +58,13 @@ export default function FirstWeightScreen({ onSaved, onImported }: FirstWeightSc
           fullWidth
           color="primary"
           aria-label="Weight unit"
-          value={settings.weightUnit}
-          // Saved as the app-wide unit; it can be changed later in Settings.
-          onChange={(_, unit: WeightUnit | null) => unit && updateSettings({ weightUnit: unit })}
+          value={settings.unitSystem}
+          // Saved as the app-wide units; they can be changed later in Settings.
+          onChange={(_, system: UnitSystem | null) => system && updateSettings({ unitSystem: system })}
         >
-          {(Object.keys(weightUnitLabels) as WeightUnit[]).map((unit) => (
-            <ToggleButton key={unit} value={unit} sx={{ textTransform: 'none' }}>
-              {weightUnitLabels[unit]}
+          {(Object.keys(weightUnitLabels) as UnitSystem[]).map((system) => (
+            <ToggleButton key={system} value={system} sx={{ textTransform: 'none' }}>
+              {weightUnitLabels[system]}
             </ToggleButton>
           ))}
         </ToggleButtonGroup>
@@ -73,7 +77,7 @@ export default function FirstWeightScreen({ onSaved, onImported }: FirstWeightSc
           autoFocus
           slotProps={{
             htmlInput: { inputMode: 'decimal', min: 0, step: 0.1 },
-            input: { endAdornment: <InputAdornment position="end">{settings.weightUnit}</InputAdornment> },
+            input: { endAdornment: <InputAdornment position="end">{weightUnit}</InputAdornment> },
           }}
         />
         {saveError && <Alert severity="error">{saveError}</Alert>}
