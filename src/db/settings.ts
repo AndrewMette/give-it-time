@@ -7,7 +7,8 @@ export const defaultSettings: Settings = {
   distanceUnit: 'mi',
   untrackedMacros: [],
   showAddedWeight: false,
-  patternChart: 'weight',
+  patternChart: 'weightAndCalories',
+  hiddenPatternLines: [],
   patternRange: '3m',
 }
 

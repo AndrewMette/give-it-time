@@ -39,17 +39,22 @@ export interface Settings {
   untrackedMacros: Macro[]
   /** Whether walking and jogging ask for weight carried (a weighted vest or pack). Off by default, as most people don't. */
   showAddedWeight: boolean
-  /** The chart last shown on Patterns (a macro's chart only shows while it's tracked). */
+  /** The chart last shown on Patterns (the macro chart only shows while a macro is tracked). */
   patternChart: PatternChart
-  /** The time range last chosen on the Patterns chart. */
+  /** Lines the user turned off on the Patterns charts (an untracked macro's line isn't offered at all). */
+  hiddenPatternLines: PatternLine[]
+  /** The time range last chosen on Patterns. */
   patternRange: PatternRange
 }
 
-/** A time range on the Patterns chart. Stored in settings, so never rename one. */
+/** A time range on the Patterns charts. Stored in settings, so never rename one. */
 export type PatternRange = '1m' | '3m' | '6m' | '1y'
 
-/** A chart on Patterns: weight, net calories, or a macro. Stored in settings, so never rename one. */
-export type PatternChart = 'weight' | 'netCalories' | Macro
+/** A chart on Patterns. Stored in settings, so never rename one. */
+export type PatternChart = 'weightAndCalories' | 'macros'
+
+/** A line on the Patterns charts: weight, net calories, or a macro. Stored in settings, so never rename one. */
+export type PatternLine = 'weight' | 'netCalories' | Macro
 
 /** Nutrition for one serving of a food. */
 export interface Nutrients {

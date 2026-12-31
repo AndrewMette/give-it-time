@@ -5,7 +5,7 @@ import { activities } from '../exercises/activities'
 import { macroDefinitions } from '../foods/macros'
 import { nutrientKeys } from '../foods/nutrition'
 import type { DistanceUnit, WeightUnit } from '../units'
-import { DB_VERSION, getDb, type Food, type GiveItTimeDB, type IsoDate, type Settings, type Sex, type PatternChart, type PatternRange } from './db'
+import { DB_VERSION, getDb, type Food, type GiveItTimeDB, type IsoDate, type Settings, type Sex, type PatternChart, type PatternLine, type PatternRange } from './db'
 import { PROFILE_KEY } from './profile'
 import { SETTINGS_KEY } from './settings'
 
@@ -73,7 +73,8 @@ const hasNutrients = (value: Record<string, unknown>) => nutrientKeys.every((key
 // Every allowed value of the stored string unions, as records so the compiler flags a value added to the type but not here.
 const weightUnits: Record<WeightUnit, true> = { lb: true, kg: true }
 const distanceUnits: Record<DistanceUnit, true> = { mi: true, km: true }
-const patternCharts: Record<PatternChart, true> = { weight: true, netCalories: true, proteinG: true, carbsG: true, fatG: true, fiberG: true }
+const patternCharts: Record<PatternChart, true> = { weightAndCalories: true, macros: true }
+const patternLines: Record<PatternLine, true> = { weight: true, netCalories: true, proteinG: true, carbsG: true, fatG: true, fiberG: true }
 const patternRanges: Record<PatternRange, true> = { '1m': true, '3m': true, '6m': true, '1y': true }
 const sexes: Record<Sex, true> = { female: true, male: true }
 const macros = new Set<unknown>(macroDefinitions.map(({ key }) => key))
@@ -86,6 +87,7 @@ const settingChecks: Record<keyof Settings, (value: unknown) => boolean> = {
   untrackedMacros: (value) => Array.isArray(value) && value.every((macro) => macros.has(macro)),
   showAddedWeight: (value) => typeof value === 'boolean',
   patternChart: oneOf(patternCharts),
+  hiddenPatternLines: (value) => Array.isArray(value) && value.every(oneOf(patternLines)),
   patternRange: oneOf(patternRanges),
 }
 

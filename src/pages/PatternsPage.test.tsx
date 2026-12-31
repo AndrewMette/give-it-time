@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { addDays, todayIso } from '../dates'
 import { saveExerciseLogEntry } from '../db/exerciseLog'
@@ -17,6 +17,15 @@ function logFood(date: string, calories: number) {
   return saveFoodLogEntry({ id: `${date}-${calories}`, date, name: 'Food', loggedAt: 1, calories, proteinG: 0, carbsG: 0, fatG: 0, fiberG: 0 })
 }
 
+/** A chart's heading, toggles, summary and chart, with its drawn lines and point marks. */
+async function section(title: string) {
+  const element = await screen.findByRole('region', { name: title })
+  return Object.assign(within(element), {
+    lines: () => element.querySelectorAll('.MuiLineChart-line'),
+    marks: () => element.querySelectorAll('.MuiLineChart-mark'),
+  })
+}
+
 describe('PatternsPage', () => {
   it('asks for more weights or food logged until there is something to chart', async () => {
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
@@ -26,8 +35,7 @@ describe('PatternsPage', () => {
     expect(await screen.findByText(/Record at least two weights/)).toBeInTheDocument()
   })
 
-  it('shows one chart at a time, starting with weight', async () => {
-    const user = userEvent.setup()
+  it('charts weight and net calories together', async () => {
     await saveWeightEntry({ date: daysAgo(10), weightKg: 80 })
     await saveWeightEntry({ date: todayIso(), weightKg: 79 })
     await logFood(daysAgo(3), 2000)
@@ -36,93 +44,129 @@ describe('PatternsPage', () => {
     await logFood(todayIso(), 600)
     renderAppAt('/patterns')
 
-    expect(await screen.findByRole('heading', { name: 'Weight (lb)' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Weight change')).toHaveTextContent('−2.2 lb since')
-    expect(screen.queryByLabelText('Average net calories')).not.toBeInTheDocument()
-    expect(document.querySelectorAll('.MuiLineChart-line')).toHaveLength(1)
-    expect(document.querySelectorAll('.MuiLineChart-mark')).toHaveLength(2)
-
-    await user.click(screen.getByRole('button', { name: 'Next chart' }))
-
-    expect(screen.getByRole('heading', { name: 'Net calories (7-day avg)' })).toBeInTheDocument()
+    const chart = await section('Weight and net calories')
+    expect(chart.getByLabelText('Weight change')).toHaveTextContent('−2.2 lb since')
     // (2000 + 1400) ÷ 2; today is left out.
-    expect(screen.getByLabelText('Average net calories')).toHaveTextContent('1700 net cal/day on avg')
-    expect(screen.queryByLabelText('Weight change')).not.toBeInTheDocument()
-    expect(document.querySelectorAll('.MuiLineChart-line')).toHaveLength(1)
-    // The average is a line without marks.
-    expect(document.querySelectorAll('.MuiLineChart-mark')).toHaveLength(0)
+    expect(chart.getByLabelText('Average net calories')).toHaveTextContent('1700 net cal/day on avg')
+    expect(chart.lines()).toHaveLength(2)
+    // A mark per weigh-in; the average is a line without marks.
+    expect(chart.marks()).toHaveLength(2)
   })
 
-  it('cycles through weight, net calories and the tracked macros, wrapping at either end', async () => {
+  it('hides and shows lines, remembering the choice', async () => {
     const user = userEvent.setup()
-    await saveSettings({ ...defaultSettings, untrackedMacros: ['carbsG'] })
     await saveWeightEntry({ date: daysAgo(10), weightKg: 80 })
     await saveWeightEntry({ date: todayIso(), weightKg: 79 })
     await logFood(daysAgo(2), 1800)
     renderAppAt('/patterns')
 
-    const title = async () => (await screen.findByRole('heading', { level: 2 })).textContent
-    const next = await screen.findByRole('button', { name: 'Next chart' })
-    const titles = [await title()]
-    for (let n = 0; n < 5; n++) {
-      await user.click(next)
-      titles.push(await title())
-    }
-    expect(titles).toEqual([
-      'Weight (lb)',
-      'Net calories (7-day avg)',
-      'Protein (7-day avg, g)',
-      'Fat (7-day avg, g)',
-      'Fiber (7-day avg, g)',
-      'Weight (lb)',
-    ])
+    const chart = await section('Weight and net calories')
+    const calories = chart.getByRole('button', { name: 'Net calories (7-day avg)' })
+    expect(calories).toHaveAttribute('aria-pressed', 'true')
+    await user.click(calories)
 
-    await user.click(screen.getByRole('button', { name: 'Previous chart' }))
-    expect(await title()).toBe('Fiber (7-day avg, g)')
-    await waitFor(async () => expect((await loadSettings()).patternChart).toBe('fiberG'))
+    expect(calories).toHaveAttribute('aria-pressed', 'false')
+    expect(chart.lines()).toHaveLength(1)
+    expect(chart.queryByLabelText('Average net calories')).not.toBeInTheDocument()
+    expect(chart.getByLabelText('Weight change')).toBeInTheDocument()
+    await waitFor(async () => expect((await loadSettings()).hiddenPatternLines).toEqual(['netCalories']))
+
+    await user.click(chart.getByRole('button', { name: 'Weight (lb)' }))
+    expect(chart.getByText('Choose a line above to see the chart.')).toBeInTheDocument()
+
+    await user.click(calories)
+    expect(chart.lines()).toHaveLength(1)
+    expect(chart.getByLabelText('Average net calories')).toBeInTheDocument()
+    await waitFor(async () => expect((await loadSettings()).hiddenPatternLines).toEqual(['weight']))
   })
 
-  it('charts the weekly average of a macro', async () => {
-    await saveSettings({ ...defaultSettings, patternChart: 'proteinG' })
-    await saveWeightEntry({ date: todayIso(), weightKg: 80 })
-    await saveFoodLogEntry({ id: 'a', date: daysAgo(3), name: 'a', loggedAt: 1, calories: 500, proteinG: 100, carbsG: 0, fatG: 0, fiberG: 0 })
-    await saveFoodLogEntry({ id: 'b', date: daysAgo(2), name: 'b', loggedAt: 1, calories: 500, proteinG: 120.4, carbsG: 0, fatG: 0, fiberG: 0 })
+  it('cycles between the two charts, wrapping at either end, and remembers the one shown', async () => {
+    const user = userEvent.setup()
+    await saveWeightEntry({ date: daysAgo(10), weightKg: 80 })
+    await saveWeightEntry({ date: todayIso(), weightKg: 79 })
+    await logFood(daysAgo(2), 1800)
     renderAppAt('/patterns')
 
-    expect(await screen.findByRole('heading', { name: 'Protein (7-day avg, g)' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Average protein')).toHaveTextContent('110 g protein/day on avg')
-    expect(document.querySelectorAll('.MuiLineChart-line')).toHaveLength(1)
+    await section('Weight and net calories')
+    await user.click(screen.getByRole('button', { name: 'Next chart' }))
+    expect(await section('Macros (7-day avg, g)')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Weight and net calories' })).not.toBeInTheDocument()
+    await waitFor(async () => expect((await loadSettings()).patternChart).toBe('macros'))
+
+    await user.click(screen.getByRole('button', { name: 'Next chart' }))
+    await section('Weight and net calories')
+    await user.click(screen.getByRole('button', { name: 'Previous chart' }))
+    await section('Macros (7-day avg, g)')
   })
 
-  it('shows the first chart if the saved one is for a macro no longer tracked', async () => {
-    await saveSettings({ ...defaultSettings, patternChart: 'fiberG', untrackedMacros: ['fiberG'] })
+  it('charts the weekly average of every tracked macro together', async () => {
+    const user = userEvent.setup()
+    await saveSettings({ ...defaultSettings, patternChart: 'macros', untrackedMacros: ['carbsG'] })
+    await saveWeightEntry({ date: todayIso(), weightKg: 80 })
+    await saveFoodLogEntry({ id: 'a', date: daysAgo(3), name: 'a', loggedAt: 1, calories: 500, proteinG: 100, carbsG: 50, fatG: 20, fiberG: 10 })
+    await saveFoodLogEntry({ id: 'b', date: daysAgo(2), name: 'b', loggedAt: 1, calories: 500, proteinG: 120.4, carbsG: 50, fatG: 30, fiberG: 20 })
+    renderAppAt('/patterns')
+
+    const chart = await section('Macros (7-day avg, g)')
+    const toggles = within(chart.getByRole('group', { name: 'Lines shown on Macros (7-day avg, g)' }))
+    expect(toggles.getAllByRole('button').map((chip) => chip.textContent)).toEqual(['Protein', 'Fat', 'Fiber'])
+    expect(chart.lines()).toHaveLength(3)
+    expect(chart.getByLabelText('Average protein')).toHaveTextContent('110 g protein/day')
+    expect(chart.getByLabelText('Average fat')).toHaveTextContent('25 g fat/day')
+
+    await user.click(toggles.getByRole('button', { name: 'Fat' }))
+    expect(chart.lines()).toHaveLength(2)
+    expect(chart.queryByLabelText('Average fat')).not.toBeInTheDocument()
+    await waitFor(async () => expect((await loadSettings()).hiddenPatternLines).toEqual(['fatG']))
+  })
+
+  it('shows a lone tracked macro, whose key can\'t be toggled', async () => {
+    // Hidden back when other macros were tracked too.
+    await saveSettings({ ...defaultSettings, patternChart: 'macros', untrackedMacros: ['carbsG', 'fatG', 'fiberG'], hiddenPatternLines: ['proteinG'] })
+    await saveWeightEntry({ date: todayIso(), weightKg: 80 })
+    await saveFoodLogEntry({ id: 'a', date: daysAgo(2), name: 'a', loggedAt: 1, calories: 500, proteinG: 100, carbsG: 0, fatG: 0, fiberG: 0 })
+    renderAppAt('/patterns')
+
+    const chart = await section('Macros (7-day avg, g)')
+    const key = within(chart.getByRole('group', { name: 'Key for Macros (7-day avg, g)' }))
+    expect(key.getByText('Protein')).toBeInTheDocument()
+    expect(key.queryByRole('button')).not.toBeInTheDocument()
+    expect(chart.lines()).toHaveLength(1)
+    expect(chart.getByLabelText('Average protein')).toHaveTextContent('100 g protein/day')
+  })
+
+  it('has no macro chart or arrows when no macros are tracked', async () => {
+    // A saved macro chart falls back to the first.
+    await saveSettings({ ...defaultSettings, patternChart: 'macros', untrackedMacros: ['proteinG', 'carbsG', 'fatG', 'fiberG'] })
     await saveWeightEntry({ date: daysAgo(10), weightKg: 80 })
     await saveWeightEntry({ date: todayIso(), weightKg: 79 })
     renderAppAt('/patterns')
 
-    expect(await screen.findByRole('heading', { name: 'Weight (lb)' })).toBeInTheDocument()
+    await section('Weight and net calories')
+    expect(screen.queryByRole('button', { name: 'Next chart' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Previous chart' })).not.toBeInTheDocument()
   })
 
   it('charts net calories with only one weight', async () => {
-    await saveSettings({ ...defaultSettings, patternChart: 'netCalories' })
     await saveWeightEntry({ date: todayIso(), weightKg: 80 })
     await logFood(daysAgo(1), 2100)
     renderAppAt('/patterns')
 
-    expect(await screen.findByLabelText('Average net calories')).toHaveTextContent('2100 net cal/day on avg')
+    const chart = await section('Weight and net calories')
+    expect(chart.getByLabelText('Average net calories')).toHaveTextContent('2100 net cal/day on avg')
     expect(screen.queryByText(/Record at least two weights/)).not.toBeInTheDocument()
-    // A lone day of calories needs a mark to be seen.
-    expect(document.querySelectorAll('.MuiLineChart-mark')).toHaveLength(1)
+    // The weigh-in's mark, and the lone day of calories needs one to be seen.
+    expect(chart.marks()).toHaveLength(2)
   })
 
   it('says when there is no food logged in the range', async () => {
-    const user = userEvent.setup()
+    await saveSettings({ ...defaultSettings, patternChart: 'macros' })
     await saveWeightEntry({ date: daysAgo(10), weightKg: 80 })
     await saveWeightEntry({ date: todayIso(), weightKg: 79 })
     renderAppAt('/patterns')
 
-    await user.click(await screen.findByRole('button', { name: 'Next chart' }))
-    expect(screen.getByText('No food logged in this time range.')).toBeInTheDocument()
+    const macroChart = await section('Macros (7-day avg, g)')
+    expect(macroChart.getByText('No food logged in this time range.')).toBeInTheDocument()
   })
 
   it('charts weight and shows the change over the last 3 months by default', async () => {
@@ -179,7 +223,7 @@ describe('PatternsPage', () => {
     expect(screen.getByRole('button', { name: '1Y' })).toBeDisabled()
   })
 
-  it('uses the longest range a chart has data for, keeping the saved one for charts with more', async () => {
+  it('uses the longest range the chart\'s shown lines have data for, keeping the saved one', async () => {
     const user = userEvent.setup()
     await saveSettings({ ...defaultSettings, patternRange: '1y' })
     await saveWeightEntry({ date: daysAgo(300), weightKg: 90 })
@@ -188,13 +232,20 @@ describe('PatternsPage', () => {
     renderAppAt('/patterns')
 
     expect(await screen.findByRole('button', { name: '1Y' })).toHaveAttribute('aria-pressed', 'true')
-    await user.click(screen.getByRole('button', { name: 'Next chart' }))
+    const chart = await section('Weight and net calories')
+    await user.click(chart.getByRole('button', { name: 'Weight (lb)' }))
 
-    // Only 10 days of food: just 1M.
+    // Without weight, only 10 days of food are shown: just 1M.
     expect(screen.getByRole('button', { name: '1M' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: '3M' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '1Y' })).toBeDisabled()
 
+    await user.click(chart.getByRole('button', { name: 'Weight (lb)' }))
+    expect(screen.getByRole('button', { name: '1Y' })).toHaveAttribute('aria-pressed', 'true')
+
+    // The macro chart has only the 10 days of food too.
+    await user.click(screen.getByRole('button', { name: 'Next chart' }))
+    expect(screen.getByRole('button', { name: '1M' })).toHaveAttribute('aria-pressed', 'true')
     await user.click(screen.getByRole('button', { name: 'Previous chart' }))
     expect(screen.getByRole('button', { name: '1Y' })).toHaveAttribute('aria-pressed', 'true')
     expect((await loadSettings()).patternRange).toBe('1y')
@@ -214,14 +265,14 @@ describe('PatternsPage', () => {
     await waitFor(async () => expect((await loadSettings()).patternRange).toBe('1m'))
   })
 
-  it('says so when a range has no weights', async () => {
+  it('says so when a range has nothing recorded', async () => {
     const user = userEvent.setup()
     await saveWeightEntry({ date: daysAgo(300), weightKg: 90 })
     await saveWeightEntry({ date: daysAgo(200), weightKg: 85 })
     renderAppAt('/patterns')
 
     await user.click(await screen.findByRole('button', { name: '1M' }))
-    expect(screen.getByText('No weights recorded in this time range.')).toBeInTheDocument()
+    expect((await section('Weight and net calories')).getByText('Nothing recorded in this time range.')).toBeInTheDocument()
   })
 
   describe('weight estimate', () => {
