@@ -288,9 +288,9 @@ describe('PatternsPage', () => {
 
       // 7 days × 500 = 3500 cal ≈ 0.45 kg.
       expect(await screen.findByLabelText('Estimated weight')).toHaveTextContent('79.5 kg')
-      expect(screen.getByText(/^−0\.5 kg since 80\.0 kg on/)).toBeInTheDocument()
+      expect(screen.getByText(/^−0\.5 kg since your 80\.0 kg weigh-in on/)).toBeInTheDocument()
       expect(screen.getByText('7 days since then: 5 logged, 2 assumed to match your recent average.')).toBeInTheDocument()
-      expect(screen.getByLabelText('Daily burn')).toHaveTextContent('2136 cal')
+      expect(screen.getByLabelText('Calories used a day')).toHaveTextContent('2136 cal')
       expect(screen.getByText(/^From the Mifflin-St Jeor formula/)).toBeInTheDocument()
     })
 
@@ -307,7 +307,7 @@ describe('PatternsPage', () => {
         ),
       ).toBeInTheDocument()
       // 5 days 500 under, the run's day 900 under, and the last day at the average of those: about 3967 cal.
-      expect(screen.getByText(/^−0\.5 kg since 80\.0 kg on/)).toBeInTheDocument()
+      expect(screen.getByText(/^−0\.5 kg since your 80\.0 kg weigh-in on/)).toBeInTheDocument()
     })
 
     it('blends in what it learns once there are a few weeks of data', async () => {
@@ -318,7 +318,7 @@ describe('PatternsPage', () => {
       renderAppAt('/patterns')
 
       // Half learned (28 of 56 days): (2400 + 2136) ÷ 2.
-      expect(await screen.findByLabelText('Daily burn')).toHaveTextContent('2268 cal')
+      expect(await screen.findByLabelText('Calories used a day')).toHaveTextContent('2268 cal')
       expect(
         screen.getByText(/^50% from the 28 days you logged in the last 8 weeks \(2400 cal\), the rest from the Mifflin-St Jeor formula \(2136 cal\)/),
       ).toBeInTheDocument()
@@ -329,9 +329,9 @@ describe('PatternsPage', () => {
       await logFood(daysAgo(1), 2000)
       renderAppAt('/patterns')
 
-      expect(await screen.findByText('You weighed in today, so there’s nothing to estimate.')).toBeInTheDocument()
+      expect(await screen.findByText('You already weighed in today, so there’s nothing to estimate.')).toBeInTheDocument()
       expect(screen.queryByLabelText('Estimated weight')).not.toBeInTheDocument()
-      expect(screen.getByLabelText('Daily burn')).toHaveTextContent('2136 cal')
+      expect(screen.getByLabelText('Calories used a day')).toHaveTextContent('2136 cal')
     })
 
     it('asks for food to be logged before estimating', async () => {

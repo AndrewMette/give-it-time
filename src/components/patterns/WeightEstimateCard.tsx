@@ -29,7 +29,7 @@ function describeDays({ loggedDays, exerciseOnlyDays }: WeightPrediction, unlogg
     .join(', ')
 }
 
-/** Today's predicted weight, and the daily burn it's based on. */
+/** Today's likely weight, projected from the last weigh-in, and the daily calorie use it's based on. */
 export default function WeightEstimateCard({ prediction, weighedInToday, expenditure, weightUnit }: WeightEstimateCardProps) {
   const { learned } = expenditure
   const unloggedDays = prediction ? prediction.days - prediction.loggedDays - prediction.exerciseOnlyDays : 0
@@ -40,7 +40,7 @@ export default function WeightEstimateCard({ prediction, weighedInToday, expendi
         <Stack spacing={2} divider={<Divider />}>
           <div>
             <Typography variant="overline" color="text.secondary" component="h2">
-              Estimated weight today
+              Likely weight today
             </Typography>
             {prediction ? (
               <>
@@ -48,8 +48,8 @@ export default function WeightEstimateCard({ prediction, weighedInToday, expendi
                   {formatWeight(prediction.predictedKg, weightUnit)}
                 </Typography>
                 <Typography color="text.secondary">
-                  {formatChange(prediction.predictedKg - prediction.from.weightKg, weightUnit)} since{' '}
-                  {formatWeight(prediction.from.weightKg, weightUnit)} on {formatShortDate(prediction.from.date)}
+                  {formatChange(prediction.predictedKg - prediction.from.weightKg, weightUnit)} since your{' '}
+                  {formatWeight(prediction.from.weightKg, weightUnit)} weigh-in on {formatShortDate(prediction.from.date)}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
                   {prediction.days} {prediction.days === 1 ? 'day' : 'days'} since then
@@ -59,7 +59,7 @@ export default function WeightEstimateCard({ prediction, weighedInToday, expendi
             ) : (
               <Typography color="text.secondary">
                 {weighedInToday ? (
-                  'You weighed in today, so there’s nothing to estimate.'
+                  'You already weighed in today, so there’s nothing to estimate.'
                 ) : (
                   <>
                     Log food on the <Link to="/">Journal</Link> page to estimate your weight since your last weigh-in.
@@ -71,12 +71,12 @@ export default function WeightEstimateCard({ prediction, weighedInToday, expendi
 
           <div>
             <Typography variant="overline" color="text.secondary" component="h2">
-              Daily burn
+              Calories you use
             </Typography>
             <Typography variant="h6" component="p">
-              <span aria-label="Daily burn">{formatCalories(expenditure.estimate)}</span>{' '}
+              <span aria-label="Calories used a day">{formatCalories(expenditure.estimate)}</span>{' '}
               <Typography component="span" color="text.secondary">
-                a day before exercise
+                a day, plus any exercise you log
               </Typography>
             </Typography>
             <Typography variant="body2" color="text.secondary">
