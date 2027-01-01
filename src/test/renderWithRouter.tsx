@@ -4,7 +4,7 @@ import App from '../App'
 import { routes } from '../routes'
 
 interface RenderAppOptions {
-  /** Show the startup steps (first weight, then profile) for whatever is missing. Off by default so tests start in the app. */
+  /** Show the startup screen, which asks for the weight and profile if missing. Off by default so tests start in the app. */
   requireSetup?: boolean
 }
 

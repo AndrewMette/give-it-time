@@ -2,8 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { loadProfile } from '../db/profile'
 import { requestPersistentStorage } from '../db/storage'
 import { hasWeightEntries } from '../db/weightEntries'
-import FirstWeightScreen from './FirstWeightScreen'
-import ProfileScreen from './ProfileScreen'
+import SetupScreen from './SetupScreen'
 import StartupProblem from './StartupProblem'
 
 interface Needs {
@@ -17,9 +16,9 @@ async function check(): Promise<Needs> {
 }
 
 /**
- * On startup, requires the user's weight, then their profile (height, date of birth, sex), before using the
- * app, asking only for what's missing (or a backup to import instead). Checked only once, at startup: deleting weights later doesn't lock
- * the app until the next launch.
+ * On startup, requires the user's weight and profile (height, date of birth, sex) before using the app, asking on
+ * one screen for only what's missing (or a backup to import instead). Checked only once, at startup: deleting weights
+ * later doesn't lock the app until the next launch.
  */
 export default function SetupGate({ children }: { children: ReactNode }) {
   const [needs, setNeeds] = useState<Needs | null>(null)
@@ -62,7 +61,15 @@ export default function SetupGate({ children }: { children: ReactNode }) {
     )
   }
   if (needs === null) return null
-  if (needs.weight) return <FirstWeightScreen onSaved={() => setNeeds({ ...needs, weight: false })} onImported={recheck} />
-  if (needs.profile) return <ProfileScreen onSaved={() => setNeeds({ ...needs, profile: false })} onImported={recheck} />
+  if (needs.weight || needs.profile) {
+    return (
+      <SetupScreen
+        needsWeight={needs.weight}
+        needsProfile={needs.profile}
+        onSaved={() => setNeeds({ weight: false, profile: false })}
+        onImported={recheck}
+      />
+    )
+  }
   return children
 }

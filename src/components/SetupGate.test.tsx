@@ -14,136 +14,121 @@ beforeEach(resetDb)
 
 const profile: Profile = { heightCm: 178, birthDate: '1990-05-14', sex: 'male' }
 
-describe('first weight', () => {
-  // These start with a profile, so the weight step is the only one.
-  beforeEach(() => saveProfile(profile))
-
-  it('requires a weight before showing the app when none is recorded', async () => {
+describe('a new user', () => {
+  it('asks for their weight and profile on one screen before showing the app', async () => {
     renderAppAt('/pantry', { requireSetup: true })
 
     expect(await screen.findByRole('heading', { name: 'Welcome to Give It Time' })).toBeInTheDocument()
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Pantry' })).not.toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: /Current weight/ })).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: 'Feet' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
   })
 
-  it("records today's weight and then opens the app", async () => {
+  it("saves today's weight and the profile together, then opens the app", async () => {
     const user = userEvent.setup()
     renderAppAt('/pantry', { requireSetup: true })
 
     await user.type(await screen.findByRole('spinbutton', { name: /Current weight/ }), '181.4')
-    await user.click(screen.getByRole('button', { name: 'Continue' }))
-
-    expect(await screen.findByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
-    const [entry] = await listWeightEntries()
-    expect(entry.date).toBe(todayIso())
-    expect(entry.weightKg).toBeCloseTo(toKg(181.4, 'lb'))
-  })
-
-  it('lets the user choose kilograms, which also becomes their unit setting', async () => {
-    const user = userEvent.setup()
-    renderAppAt('/weight', { requireSetup: true })
-
-    expect(await screen.findByRole('button', { name: 'Pounds (lb)' })).toHaveAttribute('aria-pressed', 'true')
-    await user.click(screen.getByRole('button', { name: 'Kilograms (kg)' }))
-    expect(screen.getByRole('button', { name: 'Kilograms (kg)' })).toHaveAttribute('aria-pressed', 'true')
-
-    await user.type(screen.getByRole('spinbutton', { name: /Current weight/ }), '82.5')
-    await user.click(screen.getByRole('button', { name: 'Continue' }))
-
-    expect(await screen.findByText('82.5 kg')).toBeInTheDocument()
-    expect((await listWeightEntries())[0].weightKg).toBe(82.5)
-    await waitFor(async () => expect((await loadSettings()).unitSystem).toBe('metric'))
-  })
-
-  it('skips straight to the app when a weight is already recorded', async () => {
-    await saveWeightEntry({ date: '2026-12-01', weightKg: 80 })
-    renderAppAt('/pantry', { requireSetup: true })
-
-    expect(await screen.findByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Welcome to Give It Time' })).not.toBeInTheDocument()
-  })
-})
-
-describe('profile', () => {
-  it('asks a new user for their weight, then their profile, then opens the app', async () => {
-    const user = userEvent.setup()
-    renderAppAt('/pantry', { requireSetup: true })
-
-    await user.type(await screen.findByRole('spinbutton', { name: /Current weight/ }), '181.4')
-    await user.click(screen.getByRole('button', { name: 'Continue' }))
-
-    expect(await screen.findByRole('heading', { name: 'About you' })).toBeInTheDocument()
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
-    const continueButton = screen.getByRole('button', { name: 'Continue' })
-    expect(continueButton).toBeDisabled()
-
     await user.type(screen.getByRole('spinbutton', { name: 'Feet' }), '5')
     await user.type(screen.getByRole('spinbutton', { name: 'Inches' }), '10')
     await user.type(screen.getByLabelText('Date of birth'), '1990-05-14')
+    const continueButton = screen.getByRole('button', { name: 'Continue' })
     expect(continueButton).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Female' }))
     await user.click(continueButton)
 
     expect(await screen.findByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
+    const [entry] = await listWeightEntries()
+    expect(entry.date).toBe(todayIso())
+    expect(entry.weightKg).toBeCloseTo(toKg(181.4, 'lb'))
     const saved = await loadProfile()
     expect(saved).toMatchObject({ birthDate: '1990-05-14', sex: 'female' })
     expect(saved?.heightCm).toBeCloseTo(177.8)
   })
 
-  it('asks for height in centimeters after the weight was entered in kilograms', async () => {
+  it('needs the weight as well as the profile', async () => {
     const user = userEvent.setup()
-    renderAppAt('/pantry', { requireSetup: true })
-
-    await user.click(await screen.findByRole('button', { name: 'Kilograms (kg)' }))
-    await user.type(screen.getByRole('spinbutton', { name: /Current weight/ }), '82.5')
-    await user.click(screen.getByRole('button', { name: 'Continue' }))
-
-    expect(await screen.findByRole('button', { name: 'Centimeters' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('spinbutton', { name: 'Centimeters' })).toBeInTheDocument()
-  })
-
-  it('asks only for the profile when a weight is already recorded', async () => {
-    await saveWeightEntry({ date: '2026-12-01', weightKg: 80 })
-    renderAppAt('/pantry', { requireSetup: true })
-
-    expect(await screen.findByRole('heading', { name: 'About you' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Welcome to Give It Time' })).not.toBeInTheDocument()
-  })
-
-  it('takes height in centimeters, converting what was entered and saving the unit', async () => {
-    const user = userEvent.setup()
-    await saveWeightEntry({ date: '2026-12-01', weightKg: 80 })
     renderAppAt('/pantry', { requireSetup: true })
 
     await user.type(await screen.findByRole('spinbutton', { name: 'Feet' }), '6')
-    await user.click(screen.getByRole('button', { name: 'Centimeters' }))
+    await user.type(screen.getByLabelText('Date of birth'), '1990-05-14')
+    await user.click(screen.getByRole('button', { name: 'Male' }))
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+
+    await user.type(screen.getByRole('spinbutton', { name: /Current weight/ }), '190')
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
+  })
+
+  it('lets the user choose metric, converting the height entered and saving the unit setting', async () => {
+    const user = userEvent.setup()
+    renderAppAt('/weight', { requireSetup: true })
+
+    expect(await screen.findByRole('button', { name: 'Imperial (lb, ft)' })).toHaveAttribute('aria-pressed', 'true')
+    await user.type(screen.getByRole('spinbutton', { name: 'Feet' }), '6')
+    await user.click(screen.getByRole('button', { name: 'Metric (kg, cm)' }))
+    expect(screen.getByRole('button', { name: 'Metric (kg, cm)' })).toHaveAttribute('aria-pressed', 'true')
     const cm = screen.getByRole('spinbutton', { name: 'Centimeters' })
     expect(cm).toHaveValue(183)
     await waitFor(async () => expect((await loadSettings()).unitSystem).toBe('metric'))
 
+    await user.type(screen.getByRole('spinbutton', { name: /Current weight/ }), '82.5')
     await user.clear(cm)
     await user.type(cm, '165')
     await user.type(screen.getByLabelText('Date of birth'), '1985-01-02')
     await user.click(screen.getByRole('button', { name: 'Male' }))
     await user.click(screen.getByRole('button', { name: 'Continue' }))
 
-    expect(await screen.findByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
+    expect(await screen.findByText('82.5 kg')).toBeInTheDocument()
+    expect((await listWeightEntries())[0].weightKg).toBe(82.5)
     expect(await loadProfile()).toEqual({ heightCm: 165, birthDate: '1985-01-02', sex: 'male' })
   })
 
   it('explains a height or date of birth that cannot be right', async () => {
     const user = userEvent.setup()
     await saveSettings({ ...defaultSettings, unitSystem: 'metric' })
-    await saveWeightEntry({ date: '2026-12-01', weightKg: 80 })
     renderAppAt('/pantry', { requireSetup: true })
 
-    await user.type(await screen.findByRole('spinbutton', { name: 'Centimeters' }), '17')
+    await user.type(await screen.findByRole('spinbutton', { name: /Current weight/ }), '80')
+    await user.type(screen.getByRole('spinbutton', { name: 'Centimeters' }), '17')
     expect(screen.getByText('Enter a height between 50 cm and 272 cm.')).toBeInTheDocument()
     await user.type(screen.getByLabelText('Date of birth'), addDays(todayIso(), 1))
     expect(screen.getByText('Enter a date in the past.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Male' }))
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+  })
+})
+
+describe('asking only for what’s missing', () => {
+  it('asks only for a weight when the profile is recorded', async () => {
+    const user = userEvent.setup()
+    await saveProfile(profile)
+    renderAppAt('/pantry', { requireSetup: true })
+
+    await user.type(await screen.findByRole('spinbutton', { name: /Current weight/ }), '181.4')
+    expect(screen.queryByLabelText('Date of birth')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(await screen.findByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
+    expect((await listWeightEntries())[0].weightKg).toBeCloseTo(toKg(181.4, 'lb'))
+    expect(await loadProfile()).toEqual(profile)
+  })
+
+  it('asks only for the profile when a weight is recorded', async () => {
+    const user = userEvent.setup()
+    await saveWeightEntry({ date: '2026-12-01', weightKg: 80 })
+    renderAppAt('/pantry', { requireSetup: true })
+
+    await user.type(await screen.findByRole('spinbutton', { name: 'Feet' }), '5')
+    expect(screen.queryByRole('spinbutton', { name: /Current weight/ })).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Date of birth'), '1990-05-14')
+    await user.click(screen.getByRole('button', { name: 'Female' }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(await screen.findByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
+    expect((await listWeightEntries()).map((entry) => entry.weightKg)).toEqual([80])
+    expect(await loadProfile()).toMatchObject({ birthDate: '1990-05-14', sex: 'female' })
   })
 
   it('skips straight to the app when the weight and profile are both recorded', async () => {
@@ -152,7 +137,7 @@ describe('profile', () => {
     renderAppAt('/pantry', { requireSetup: true })
 
     expect(await screen.findByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'About you' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Welcome to Give It Time' })).not.toBeInTheDocument()
   })
 })
 
@@ -220,26 +205,10 @@ describe('importing a backup instead', () => {
 
     await user.upload(await screen.findByLabelText('Import a backup'), file)
 
-    expect(await screen.findByRole('heading', { name: 'About you' })).toBeInTheDocument()
+    expect(await screen.findByRole('spinbutton', { name: 'Centimeters' })).toBeInTheDocument()
+    expect(screen.queryByRole('spinbutton', { name: /Current weight/ })).not.toBeInTheDocument()
     expect((await listWeightEntries()).map((entry) => entry.weightKg)).toEqual([75])
   })
-
-  it('can import from the profile step, replacing the weight just entered', async () => {
-    const user = userEvent.setup()
-    const file = await backupFile({ withProfile: true })
-    renderAppAt('/weight', { requireSetup: true })
-    await user.type(await screen.findByRole('spinbutton', { name: /Current weight/ }), '200')
-    await user.click(screen.getByRole('button', { name: 'Continue' }))
-    // Both steps offer an import, so wait for the profile step: uploading while the weight is still saving would
-    // import on the first step instead.
-    expect(await screen.findByRole('heading', { name: 'About you' })).toBeInTheDocument()
-
-    await user.upload(screen.getByLabelText('Import a backup'), file)
-
-    // Two setup steps plus an import is a lot for one test, so give it longer when the machine is busy.
-    expect(await screen.findByRole('heading', { name: 'Weight' }, { timeout: 5000 })).toBeInTheDocument()
-    expect((await listWeightEntries()).map((entry) => entry.weightKg)).toEqual([75])
-  }, 15000)
 
   it('says why a file can’t be imported', async () => {
     const user = userEvent.setup()

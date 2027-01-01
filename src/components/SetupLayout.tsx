@@ -1,7 +1,7 @@
 import Container from '@mui/material/Container'
 import type { ReactNode } from 'react'
 
-/** Full-screen, vertically centered layout for the startup steps shown before the app (no bottom nav). */
+/** Full-screen, vertically centered layout for the startup screen shown before the app (no bottom nav). */
 export default function SetupLayout({ children }: { children: ReactNode }) {
   return (
     <Container

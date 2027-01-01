@@ -20,7 +20,7 @@ interface ProfileFieldsProps {
 
 const sexLabels: Record<Sex, string> = { female: 'Female', male: 'Male' }
 
-/** Height, date of birth and sex inputs, shared by the startup step and Settings. */
+/** Height, date of birth and sex inputs, shared by the startup screen and Settings. */
 export default function ProfileFields({ values, unit, onChange }: ProfileFieldsProps) {
   const errors = profileErrors(values, unit)
   const number = (label: string, key: 'feet' | 'inches' | 'cm', adornment: string) => (
