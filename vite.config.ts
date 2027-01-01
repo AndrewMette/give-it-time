@@ -36,4 +36,21 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        // Libraries in their own files, which only change when the library is upgraded, so an app update downloads
+        // just the app's own code. The chart library only loads with Patterns, which is the only page that uses it.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'router', test: /[\\/]node_modules[\\/]react-router[\\/]/ },
+            { name: 'mui', test: /[\\/]node_modules[\\/](@mui[\\/](?!x-)|@emotion[\\/]|@popperjs[\\/]|stylis|react-transition-group|react-is|clsx|prop-types|@babel[\\/]runtime)/ },
+            // Last, so it only takes what the groups above didn't (it shares MUI with every other page).
+            { name: 'charts', test: /[\\/]node_modules[\\/](@mui[\\/]x-|d3-|reselect|internmap|@base-ui[\\/]|use-sync-external-store|bezier-easing|flatqueue)/ },
+          ],
+        },
+      },
+    },
+  },
 })
