@@ -9,13 +9,17 @@ import { resetDb } from '../test/resetDb'
 
 beforeEach(resetDb)
 
-async function entryRow(name: string) {
-  // Waits for the row itself, not just the list, which may already be showing other entries.
+/**
+ * Waits for the row itself, not just the list, which may already be showing other entries. Pass `text` to wait
+ * until the row shows it too, for a row that was already there before a change (the list reloads after saving).
+ */
+async function entryRow(name: string, text?: string) {
   return waitFor(() => {
     const row = within(screen.getByRole('list', { name: 'Exercises done' }))
       .getAllByRole('listitem')
       .find((item) => within(item).queryByText(name, { exact: true }))
     if (!row) throw new Error(`No row for ${name}`)
+    if (text !== undefined) expect(row).toHaveTextContent(text)
     return row
   })
 }
@@ -474,7 +478,7 @@ describe('ActivityPage', () => {
       await user.type(minutes, '60')
       await user.click(screen.getByRole('button', { name: 'Save' }))
 
-      expect(await entryRow('Jogging')).toHaveTextContent('60 min · 520 cal')
+      expect(await entryRow('Jogging', '60 min · 520 cal')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Add exercise' })).toBeInTheDocument()
       expect(screen.queryByRole('heading', { name: 'Edit Jogging' })).not.toBeInTheDocument()
       const entries = await listExerciseLogEntries(todayIso())
@@ -517,7 +521,7 @@ describe('ActivityPage', () => {
       await user.type(calories, '350')
       await user.click(screen.getByRole('button', { name: 'Save' }))
 
-      expect(await entryRow('Tennis')).toHaveTextContent('350 cal')
+      expect(await entryRow('Tennis', '350 cal')).toBeInTheDocument()
       expect(await listExerciseLogEntries(todayIso())).toEqual([expect.objectContaining({ id: 'e2', label: 'Tennis', minutes: 0, caloriesBurned: 350 })])
     })
 
