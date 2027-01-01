@@ -89,6 +89,8 @@ export default function BasicFoodForm({ food, foods, onSave }: BasicFoodFormProp
           <Autocomplete
             freeSolo
             options={UNIT_SUGGESTIONS}
+            // Tapping a unit closes the phone's keyboard.
+            blurOnSelect="touch"
             inputValue={servingUnit}
             onInputChange={(_, value) => setServingUnit(value)}
             renderInput={(params) => <TextField {...params} label="Unit" placeholder="each" />}

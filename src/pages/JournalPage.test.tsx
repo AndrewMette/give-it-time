@@ -94,6 +94,21 @@ describe('JournalPage', () => {
 
   })
 
+  it('closes the phone keyboard when a food is tapped', async () => {
+    const user = userEvent.setup()
+    await saveFood(banana)
+    renderAppAt('/log-food')
+
+    const box = await screen.findByRole('combobox', { name: 'Food' })
+    await user.type(box, 'ban')
+    const option = await screen.findByRole('option', { name: 'Banana' })
+    fireEvent.touchStart(option)
+    await user.click(option)
+
+    expect(box).toHaveValue('Banana')
+    expect(box).not.toHaveFocus()
+  })
+
   it('logs an amount of a saved food', async () => {
     const user = userEvent.setup()
     await saveFood(peanutButter)

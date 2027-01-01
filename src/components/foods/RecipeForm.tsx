@@ -137,6 +137,8 @@ export default function RecipeForm({ recipe, foods, onSave }: RecipeFormProps) {
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                 <Autocomplete
                   options={candidates}
+                  // Tapping a food closes the phone's keyboard.
+                  blurOnSelect="touch"
                   value={food ?? null}
                   onChange={(_, selected) => updateRow(row.key, { foodId: selected?.id ?? null, unit: selected ? ingredientUnit(selected) : '' })}
                   getOptionLabel={(option) => option.name}

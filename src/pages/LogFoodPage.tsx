@@ -164,6 +164,8 @@ function LogFoodForm({ foods, entry }: { foods: Food[]; entry?: FoodLogEntry }) 
       </Stack>
       <Autocomplete
         freeSolo
+        // Tapping a food closes the phone's keyboard; with a mouse or keyboard the box keeps focus.
+        blurOnSelect="touch"
         options={foods}
         value={food ?? null}
         inputValue={name}
