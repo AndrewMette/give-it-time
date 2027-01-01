@@ -45,7 +45,9 @@ function Layout() {
       <Paper
         component="nav"
         elevation={3}
-        sx={{ position: 'sticky', bottom: 0, pb: 'env(safe-area-inset-bottom)' }}
+        // Above the page, whose field labels MUI raises (z-index 1) and which would otherwise scroll over the nav;
+        // menus, dialogs and snackbars still go above it.
+        sx={{ position: 'sticky', bottom: 0, zIndex: 'appBar', pb: 'env(safe-area-inset-bottom)' }}
       >
         <BottomNavigation showLabels value={active?.path ?? false}>
           {navItems.map((item) => (
