@@ -3,7 +3,7 @@ import type { ActivityId } from '../exercises/activities'
 import type { UnitSystem } from '../units'
 
 export const DB_NAME = 'give-it-time'
-export const DB_VERSION = 9
+export const DB_VERSION = 1
 
 /** An ISO calendar date, e.g. "2026-12-22". */
 export type IsoDate = string
@@ -244,60 +244,14 @@ export function getDb(): Promise<IDBPDatabase<GiveItTimeDB>> {
       void opening.then((db) => db.close())
     },
     terminated: forget,
-    async upgrade(db, oldVersion, _newVersion, transaction) {
+    upgrade(db, oldVersion) {
       if (oldVersion < 1) {
-        const weights = db.createObjectStore('weightEntries', { keyPath: 'id' })
-        weights.createIndex('byDate', 'date')
-      }
-      if (oldVersion < 2) {
+        db.createObjectStore('weightEntries', { keyPath: 'id' }).createIndex('byDate', 'date')
         db.createObjectStore('settings')
-      }
-      if (oldVersion < 3) {
         db.createObjectStore('foods', { keyPath: 'id' })
-      }
-      if (oldVersion < 4) {
-        // Protein and fiber were added to basic foods; foods saved before then start at 0.
-        let cursor = await transaction.objectStore('foods').openCursor()
-        while (cursor) {
-          const food = cursor.value
-          if (food.kind === 'basic') {
-            await cursor.update({ ...food, proteinG: food.proteinG ?? 0, fiberG: food.fiberG ?? 0 })
-          }
-          cursor = await cursor.continue()
-        }
-      }
-      if (oldVersion < 5) {
-        // Carbs and fat were added to basic foods; foods saved before then start at 0.
-        let cursor = await transaction.objectStore('foods').openCursor()
-        while (cursor) {
-          const food = cursor.value
-          if (food.kind === 'basic') {
-            await cursor.update({ ...food, carbsG: food.carbsG ?? 0, fatG: food.fatG ?? 0 })
-          }
-          cursor = await cursor.continue()
-        }
-      }
-      if (oldVersion < 6) {
-        const foodLog = db.createObjectStore('foodLog', { keyPath: 'id' })
-        foodLog.createIndex('byDate', 'date')
-      }
-      if (oldVersion < 7) {
-        const exerciseLog = db.createObjectStore('exerciseLog', { keyPath: 'id' })
-        exerciseLog.createIndex('byDate', 'date')
-      }
-      if (oldVersion < 8) {
+        db.createObjectStore('foodLog', { keyPath: 'id' }).createIndex('byDate', 'date')
+        db.createObjectStore('exerciseLog', { keyPath: 'id' }).createIndex('byDate', 'date')
         db.createObjectStore('profile')
-      }
-      if (oldVersion < 9 && db.objectStoreNames.contains('foods')) {
-        // Recipe ingredients now record their unit; ones saved before then are in their food's unit.
-        const store = transaction.objectStore('foods')
-        const foods = await store.getAll()
-        const units = new Map(foods.map((food) => [food.id, food.kind === 'basic' ? food.servingUnit : 'servings']))
-        for (const food of foods) {
-          if (food.kind === 'recipe') {
-            await store.put({ ...food, ingredients: food.ingredients.map((ingredient) => ({ ...ingredient, unit: units.get(ingredient.foodId) ?? '' })) })
-          }
-        }
       }
     },
   })

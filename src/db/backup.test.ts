@@ -86,7 +86,7 @@ describe('parseBackup', () => {
       'This backup is damaged and can’t be imported.',
     ],
     ['with an export time that isn’t a date', JSON.stringify({ ...valid(), exportedAt: 'yesterday' }), 'This backup is damaged and can’t be imported.'],
-    ['from before backups existed', JSON.stringify({ ...valid(), dbVersion: 7 }), 'This backup is damaged and can’t be imported.'],
+    ['with no version', JSON.stringify({ ...valid(), dbVersion: 0 }), 'This backup is damaged and can’t be imported.'],
   ])('rejects a file %s', (_, text, message) => {
     expect(() => parseBackup(text)).toThrow(message)
   })
@@ -99,18 +99,6 @@ describe('parseBackup', () => {
   const withRecords = (stores: Partial<Record<keyof Backup['stores'], BackupRecord[]>>) =>
     JSON.stringify({ ...valid(), stores: { ...valid().stores, ...stores } })
   const records = (...values: Record<string, unknown>[]) => values.map((value) => ({ key: value.id as string, value }))
-
-  it('gives ingredients in a backup from before units were recorded their food’s unit', () => {
-    const dressing = { id: 'dressing', kind: 'recipe', name: 'Dressing', servings: 4, ingredients: [{ foodId: 'oil', amount: 2 }] }
-    const bowl = { id: 'bowl', kind: 'recipe', name: 'Bowl', servings: 1, ingredients: [{ foodId: 'dressing', amount: 1 }] }
-    const backup = parseBackup(JSON.stringify({ ...JSON.parse(withRecords({ foods: records(oil, dressing, bowl) })), dbVersion: 8 }))
-    expect(backup.dbVersion).toBe(DB_VERSION)
-    expect(backup.stores.foods.map(({ value }) => value)).toEqual([
-      oil,
-      { ...dressing, ingredients: [{ foodId: 'oil', amount: 2, unit: 'tbsp' }] },
-      { ...bowl, ingredients: [{ foodId: 'dressing', amount: 1, unit: 'servings' }] },
-    ])
-  })
 
   it('accepts records that pass every check', () => {
     const backup = parseBackup(

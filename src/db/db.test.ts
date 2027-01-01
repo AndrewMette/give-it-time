@@ -25,7 +25,8 @@ describe('getDb', () => {
     await expect(listWeightEntries()).rejects.toMatchObject({ name: 'VersionError' })
   })
 
-  it('reports an upgrade waiting on an older connection, and finishes once it closes', async () => {
+  // Needs a version before the current one, so it only runs once DB_VERSION is past 1 (it was reset to 1).
+  ;(DB_VERSION > 1 ? it : it.skip)('reports an upgrade waiting on an older connection, and finishes once it closes', async () => {
     const older = await openDB(DB_NAME, DB_VERSION - 1)
     const blocked = jest.fn()
     const stop = onDbBlocked(blocked)

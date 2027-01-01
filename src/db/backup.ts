@@ -37,9 +37,6 @@ export class BackupError extends Error {}
 
 const damaged = () => new BackupError('This backup is damaged and can’t be imported.')
 
-/** The `DB_VERSION` when export was added; no backup can be older. */
-const FIRST_BACKUP_VERSION = 8
-
 /** Reads every record from every store. */
 export async function exportBackup(now = new Date()): Promise<Backup> {
   const db = await getDb()
@@ -103,8 +100,7 @@ function isRecipe(value: Record<string, unknown>) {
         isObject(ingredient) &&
         isText(ingredient.foodId) &&
         isPositive(ingredient.amount) &&
-        // Backups from before units were recorded have none; `migrate` adds them.
-        optional(ingredient.unit, (unit) => typeof unit === 'string'),
+        typeof ingredient.unit === 'string',
     )
   )
 }
@@ -201,27 +197,6 @@ function ingredientsValid(foods: BackupRecord[]): boolean {
   })
 }
 
-/**
- * Brings records from an older `dbVersion` up to the current shape, like `upgrade` in db.ts does for
- * stored data. When DB_VERSION is bumped with a change to existing records, add the same change here for older backups.
- */
-function migrate(backup: Backup): Backup {
-  let { foods } = backup.stores
-  if (backup.dbVersion < 9) {
-    // Recipe ingredients now record their unit; ones saved before then are in their food's unit.
-    const units = new Map(foods.map(({ value }) => {
-      const food = value as Food
-      return [food.id, food.kind === 'basic' ? food.servingUnit : 'servings']
-    }))
-    foods = foods.map((record) => {
-      const food = record.value as Food
-      if (food.kind === 'basic') return record
-      return { ...record, value: { ...food, ingredients: food.ingredients.map((ingredient) => ({ ...ingredient, unit: units.get(ingredient.foodId) ?? '' })) } }
-    })
-  }
-  return { ...backup, dbVersion: DB_VERSION, stores: { ...backup.stores, foods } }
-}
-
 /** Parses and checks a backup file's text. Throws a BackupError with a message for the user if it can't be imported. */
 export function parseBackup(text: string): Backup {
   let data: unknown
@@ -238,7 +213,7 @@ export function parseBackup(text: string): Backup {
     Number.isNaN(Date.parse(data.exportedAt)) ||
     typeof data.dbVersion !== 'number' ||
     !Number.isInteger(data.dbVersion) ||
-    data.dbVersion < FIRST_BACKUP_VERSION
+    data.dbVersion < 1
   ) {
     throw damaged()
   }
@@ -263,7 +238,9 @@ export function parseBackup(text: string): Backup {
       ]
     }),
   ) as Backup['stores']
-  const backup = migrate({ format: BACKUP_FORMAT, dbVersion: data.dbVersion, exportedAt: data.exportedAt, stores: checked })
+  // Every backup so far has the current shape. When DB_VERSION is bumped with a change to existing records, bring
+  // backups with an older `dbVersion` up to date here, as `upgrade` in db.ts does for stored data.
+  const backup: Backup = { format: BACKUP_FORMAT, dbVersion: DB_VERSION, exportedAt: data.exportedAt, stores: checked }
   if (!ingredientsValid(backup.stores.foods)) throw damaged()
   return backup
 }
