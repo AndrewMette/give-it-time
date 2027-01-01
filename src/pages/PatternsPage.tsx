@@ -26,7 +26,7 @@ import { formatAmount, formatCalories } from '../foods/nutrition'
 import { useSettings } from '../settings/SettingsContext'
 import { accentColors, macroColors, primaryColors } from '../theme'
 import { estimateExpenditure, predictWeight } from '../patterns/expenditure'
-import { formatChange, formatShortDate, toLocalDate } from '../patterns/format'
+import { formatChange, formatMonthDay, toLocalDate } from '../patterns/format'
 import { rollingAverage, type DatedValue } from '../patterns/rollingAverage'
 import { tickDates, type TickStep } from '../patterns/ticks'
 import { fromKg, weightUnitFor } from '../units'
@@ -38,7 +38,7 @@ const AVERAGE_DAYS = 7
 const MIN_CALORIE_SPAN = 1000
 /** Likewise for the macro axis, in grams. */
 const MIN_MACRO_SPAN = 20
-const CHART_HEIGHT = 468
+const CHART_HEIGHT = 351
 
 // The library's automatic ticks leave long unlabeled stretches on a phone, so each range sets its own spacing.
 const ranges: { value: PatternRange; label: string; days: number; tick: TickStep }[] = [
@@ -129,7 +129,7 @@ interface PatternSeries {
 /** An average line has no marks, except where a stretch with nothing logged on either side would leave a point unseen. */
 const markIsolated = (values: (number | null)[], index: number) => values[index - 1] == null && values[index + 1] == null
 
-/** A phrase above a chart, e.g. the change over the range; kept whole if the line wraps. */
+/** A phrase below a chart, e.g. the change over the range; kept whole if the line wraps. */
 function Summary({ label, value, detail }: { label: string; value: string; detail: string }) {
   return (
     <Box component="span" aria-label={label} sx={{ whiteSpace: 'nowrap' }}>
@@ -256,7 +256,6 @@ function PatternChartView({ title, onShowChart, series, shows, onToggle, yAxes, 
         <Typography color="text.secondary">{empty}</Typography>
       ) : (
         <>
-          {summary}
           <LineChart
             height={CHART_HEIGHT}
             hideLegend
@@ -276,6 +275,7 @@ function PatternChartView({ title, onShowChart, series, shows, onToggle, yAxes, 
             yAxis={axes}
             series={chartSeries}
           />
+          {summary}
         </>
       )}
     </Stack>
@@ -447,11 +447,11 @@ export default function PatternsPage() {
                         <Summary
                           label="Weight change"
                           value={formatChange(lastWeight.weightKg - firstWeight.weightKg, weightUnit)}
-                          detail={`since ${formatShortDate(firstWeight.date)}`}
+                          detail={`since ${formatMonthDay(firstWeight.date)}`}
                         />
                       ),
                       shows('netCalories') && visibleCalories.length > 0 && (
-                        <Summary label="Average net calories" value={String(Math.round(averageNet))} detail="net cal/day on avg" />
+                        <Summary label="Average net calories" value={String(Math.round(averageNet))} detail="net cal/day" />
                       ),
                     ]}
                   </Summaries>

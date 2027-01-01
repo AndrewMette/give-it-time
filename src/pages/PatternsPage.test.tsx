@@ -47,7 +47,7 @@ describe('PatternsPage', () => {
     const chart = await section('Weight and net calories')
     expect(chart.getByLabelText('Weight change')).toHaveTextContent('−2.2 lb since')
     // (2000 + 1400) ÷ 2; today is left out.
-    expect(chart.getByLabelText('Average net calories')).toHaveTextContent('1700 net cal/day on avg')
+    expect(chart.getByLabelText('Average net calories')).toHaveTextContent('1700 net cal/day')
     expect(chart.lines()).toHaveLength(2)
     // A mark per weigh-in; the average is a line without marks.
     expect(chart.marks()).toHaveLength(2)
@@ -153,7 +153,7 @@ describe('PatternsPage', () => {
     renderAppAt('/patterns')
 
     const chart = await section('Weight and net calories')
-    expect(chart.getByLabelText('Average net calories')).toHaveTextContent('2100 net cal/day on avg')
+    expect(chart.getByLabelText('Average net calories')).toHaveTextContent('2100 net cal/day')
     expect(screen.queryByText(/Record at least two weights/)).not.toBeInTheDocument()
     // The weigh-in's mark, and the lone day of calories needs one to be seen.
     expect(chart.marks()).toHaveLength(2)
@@ -178,7 +178,7 @@ describe('PatternsPage', () => {
     renderAppAt('/patterns')
 
     expect(await screen.findByRole('button', { name: '3M' })).toHaveAttribute('aria-pressed', 'true')
-    const since = new Intl.DateTimeFormat(undefined, { month: '2-digit', day: '2-digit', year: '2-digit' })
+    const since = new Intl.DateTimeFormat(undefined, { month: '2-digit', day: '2-digit' })
     const [year, month, day] = daysAgo(60).split('-').map(Number)
     expect(screen.getByLabelText('Weight change')).toHaveTextContent(`−3.0 kg since ${since.format(new Date(year, month - 1, day))}`)
     expect(document.querySelector('.MuiLineChart-line')).not.toBeNull()
