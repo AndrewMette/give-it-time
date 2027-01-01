@@ -76,7 +76,7 @@ export default function WeightEstimateCard({ prediction, weighedInToday, expendi
             <Typography variant="h6" component="p">
               <span aria-label="Calories used a day">{formatCalories(expenditure.estimate)}</span>{' '}
               <Typography component="span" color="text.secondary">
-                a day, plus any exercise you log
+                a day, plus any activity
               </Typography>
             </Typography>
             <Typography variant="body2" color="text.secondary">
