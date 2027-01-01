@@ -1,7 +1,7 @@
 import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import { useRouteError } from 'react-router'
+import { useHref, useRouteError } from 'react-router'
 import SetupLayout from '../components/SetupLayout'
 
 /**
@@ -17,6 +17,8 @@ function isMissingCode(error: unknown): boolean {
 export default function RouteErrorPage() {
   const error = useRouteError()
   const updated = isMissingCode(error)
+  // Journal's full address, including where the app is hosted (e.g. /give-it-time/).
+  const journalHref = useHref('/')
 
   return (
     <SetupLayout>
@@ -35,7 +37,7 @@ export default function RouteErrorPage() {
           </Button>
           {/* In case this page keeps failing, a way back to one that works. */}
           {!updated && (
-            <Button size="large" onClick={() => window.location.assign('/')}>
+            <Button size="large" onClick={() => window.location.assign(journalHref)}>
               Go to Journal
             </Button>
           )}

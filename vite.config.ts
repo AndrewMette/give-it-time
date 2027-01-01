@@ -2,8 +2,12 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// Hosted on GitHub Pages at https://andrewmette.github.io/give-it-time/, so every path starts with the repo name.
+const base = '/give-it-time/'
+
 // https://vite.dev/config/
 export default defineConfig({
+  base,
   plugins: [
     react(),
     VitePWA({
@@ -16,7 +20,7 @@ export default defineConfig({
       },
       manifest: {
         // Identifies the installed app; never change it, or browsers treat it as a different app.
-        id: '/',
+        id: base,
         name: 'Give It Time',
         short_name: 'Give It Time',
         description: 'Track weight, calories eaten, and calories burned.',
@@ -25,7 +29,8 @@ export default defineConfig({
         background_color: '#2e7d32',
         display: 'standalone',
         orientation: 'portrait',
-        start_url: '/',
+        start_url: base,
+        scope: base,
         // Generated from public/favicon.svg by `npm run generate-pwa-assets`.
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
