@@ -1,5 +1,3 @@
-import Alert from '@mui/material/Alert'
-import Button from '@mui/material/Button'
 import Checkbox from '@mui/material/Checkbox'
 import Divider from '@mui/material/Divider'
 import FormControl from '@mui/material/FormControl'
@@ -20,6 +18,7 @@ import { macroDefinitions } from '../foods/macros'
 import { useSettings } from '../settings/SettingsContext'
 import { useTour } from '../tour/TourContext'
 import TourHighlight from '../tour/TourHighlight'
+import TourMessage from '../tour/TourMessage'
 import { useScrollLock } from '../tour/useScrollLock'
 import { unitSystemLabels, type UnitSystem } from '../units'
 
@@ -44,17 +43,10 @@ export default function SettingsPage() {
         Settings
       </Typography>
       {touring && (
-        <Alert
-          severity="info"
-          action={
-            <Button color="inherit" size="small" onClick={tour.skip}>
-              Skip tour
-            </Button>
-          }
-        >
+        <TourMessage>
           Indicate if you ever use a weighted vest or pack while you exercise, and any macros you want to track.
           Afterwards, tap the Pantry button.
-        </Alert>
+        </TourMessage>
       )}
       <FormControl disabled={touring}>
         <FormLabel id="units-label">Units</FormLabel>

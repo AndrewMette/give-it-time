@@ -1,11 +1,16 @@
 import { createContext, useContext } from 'react'
 
-/** The tour's steps, in order. Settings: pick the exercise and macro settings, then tap Pantry. */
-export type TourStep = 'settings'
+/**
+ * The tour's steps, in order. Settings: pick the exercise and macro settings, then tap Pantry. Pantry: try adding
+ * foods and recipes, then tap Weight.
+ */
+export type TourStep = 'settings' | 'pantry'
 
 export interface TourContextValue {
   /** The step being shown, or null when there's no tour. */
   step: TourStep | null
+  /** The bottom nav button (its path) that ends the step; the others are dimmed and disabled meanwhile. */
+  spotlight: string | null
   /** Starts the tour for a new user, opening its first page. */
   start: () => void
   /** Ends the current step (the last one ends the tour). */

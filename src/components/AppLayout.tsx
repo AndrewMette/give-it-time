@@ -34,7 +34,7 @@ function Layout() {
   const linkFor = (item: NavItem) => (active?.dated && item.dated ? datedPath(item.path, date) : item.path)
   // The tour points at the button to tap next: brighter than usual, with the others dimmed and disabled until it's tapped.
   const tour = useTour()
-  const spotlight = tour.step === 'settings' ? '/pantry' : undefined
+  const spotlight = tour.spotlight ?? undefined
   const spotlightStyle = (item: NavItem) =>
     spotlight === undefined
       ? {}

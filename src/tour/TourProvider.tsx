@@ -1,7 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { TourContext, type TourStep } from './TourContext'
 
-const steps: { step: TourStep; path: string }[] = [{ step: 'settings', path: '/settings' }]
+/** Each step's page, and the bottom nav button that ends it (which opens the next step's page). */
+const steps: { step: TourStep; path: string; spotlight: string }[] = [
+  { step: 'settings', path: '/settings', spotlight: '/pantry' },
+  { step: 'pantry', path: '/pantry', spotlight: '/weight' },
+]
 
 interface TourProviderProps {
   /** Opens a page; the provider sits outside the router (setup runs before it's shown). */
@@ -16,6 +20,7 @@ export default function TourProvider({ navigate, children }: TourProviderProps) 
   const value = useMemo(
     () => ({
       step,
+      spotlight: steps.find((entry) => entry.step === step)?.spotlight ?? null,
       start: () => {
         setStep(steps[0].step)
         navigate(steps[0].path)

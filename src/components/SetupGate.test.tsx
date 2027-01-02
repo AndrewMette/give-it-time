@@ -233,6 +233,7 @@ describe('the tour', () => {
     await screen.findByRole('heading', { name: 'Settings' })
   }
   const tourMessage = /Indicate if you ever use a weighted vest or pack/
+  const pantryMessage = /Here you can add foods you regularly eat and combine them into recipes/
   const navButton = (name: string) => within(screen.getByRole('navigation')).getByRole('link', { name })
 
   it('circles the exercise and macro settings and points at Pantry, until Pantry is tapped', async () => {
@@ -252,11 +253,58 @@ describe('the tour', () => {
     await user.click(navButton('Pantry'))
 
     expect(await screen.findByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
-    expect(navButton('Settings')).not.toHaveAttribute('data-tour')
-    await user.click(navButton('Settings'))
-    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
     expect(screen.queryByText(tourMessage)).not.toBeInTheDocument()
-    expect(document.querySelector('[data-tour-highlight]')).toBeNull()
+    expect(navButton('Pantry')).toHaveAttribute('data-tour', 'dimmed')
+  })
+
+  it('then shows Pantry, where foods and recipes can be added, pointing at Weight until it’s tapped', async () => {
+    const user = userEvent.setup()
+    const { router } = renderAppAt('/', { requireSetup: true })
+    await finishSetup(user)
+    await user.click(navButton('Pantry'))
+
+    expect(await screen.findByText(pantryMessage)).toHaveTextContent('Try it now before tapping the Weight button.')
+    expect(navButton('Weight')).toHaveAttribute('data-tour', 'spotlight')
+    for (const name of ['Journal', 'Activity', 'Patterns', 'Pantry', 'Settings']) {
+      expect(navButton(name)).toHaveAttribute('data-tour', 'dimmed')
+      expect(navButton(name)).toHaveAttribute('aria-disabled', 'true')
+    }
+    await expect(user.click(navButton('Journal'))).rejects.toThrow(/pointer-events: none/)
+    expect(router.state.location.pathname).toBe('/pantry')
+    expect(document.documentElement.style.overflow).toBe('')
+
+    // Adding a food works as usual, and the tour carries on.
+    await user.click(screen.getByRole('link', { name: 'Add food' }))
+    await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'Banana')
+    await user.type(screen.getByRole('spinbutton', { name: /Calories per serving/ }), '105')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Banana')).toBeInTheDocument()
+    expect(screen.getByText(pantryMessage)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Add recipe' })).toBeInTheDocument()
+
+    await user.click(navButton('Weight'))
+
+    expect(await screen.findByRole('heading', { name: 'Weight' })).toBeInTheDocument()
+    for (const name of ['Journal', 'Activity', 'Weight', 'Patterns', 'Pantry', 'Settings']) {
+      expect(navButton(name)).not.toHaveAttribute('data-tour')
+      expect(navButton(name)).not.toHaveAttribute('aria-disabled')
+    }
+    await user.click(navButton('Pantry'))
+    expect(await screen.findByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
+    expect(screen.queryByText(pantryMessage)).not.toBeInTheDocument()
+  })
+
+  it('can be skipped from Pantry', async () => {
+    const user = userEvent.setup()
+    renderAppAt('/', { requireSetup: true })
+    await finishSetup(user)
+    await user.click(navButton('Pantry'))
+
+    await user.click(await screen.findByRole('button', { name: 'Skip tour' }))
+
+    expect(screen.queryByText(pantryMessage)).not.toBeInTheDocument()
+    expect(navButton('Journal')).not.toHaveAttribute('aria-disabled')
+    expect(navButton('Weight')).not.toHaveAttribute('data-tour')
   })
 
   it('allows nothing but the exercise and macro settings and Pantry: no other tabs, settings or scrolling', async () => {
@@ -289,7 +337,7 @@ describe('the tour', () => {
     await user.click(navButton('Pantry'))
     expect(await screen.findByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
     expect(document.documentElement.style.overflow).toBe('')
-    expect(navButton('Weight')).not.toHaveAttribute('aria-disabled')
+    await user.click(screen.getByRole('button', { name: 'Skip tour' }))
     await user.click(navButton('Settings'))
     expect(await screen.findByRole('spinbutton', { name: 'Feet' })).toBeEnabled()
     expect(screen.getByRole('radio', { name: /Metric/ })).toBeEnabled()

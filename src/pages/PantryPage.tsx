@@ -28,6 +28,8 @@ import {
 } from '../foods/nutrition'
 import { trackedMacros, type MacroDefinition } from '../foods/macros'
 import { useAttempt } from '../errors/ErrorNoticeContext'
+import { useTour } from '../tour/TourContext'
+import TourMessage from '../tour/TourMessage'
 import { useSettings } from '../settings/SettingsContext'
 import { useFoods } from '../foods/useFoods'
 
@@ -60,6 +62,7 @@ function describeFood(food: Food, foodsById: FoodsById, macros: MacroDefinition[
 
 export default function PantryPage() {
   const attempt = useAttempt()
+  const tour = useTour()
   const { foods, error, failed, reload, retry } = useFoods()
   const macros = trackedMacros(useSettings().settings)
   const [query, setQuery] = useState('')
@@ -102,6 +105,13 @@ export default function PantryPage() {
       <Typography variant="h5" component="h1">
         Pantry
       </Typography>
+      {tour.step === 'pantry' && (
+        <TourMessage>
+          Here you can add foods you regularly eat and combine them into recipes. For example, &ldquo;Banana&rdquo;,
+          &ldquo;Milk, 2%&rdquo; and &ldquo;Peanut Butter&rdquo; are foods, and a &ldquo;Smoothie&rdquo; that contains
+          all of them is a recipe. Try it now before tapping the Weight button.
+        </TourMessage>
+      )}
       <Stack direction="row" spacing={2}>
         <Button component={Link} to="/pantry/new" variant="contained" startIcon={<AddIcon />} sx={{ flex: 1 }}>
           Add food
