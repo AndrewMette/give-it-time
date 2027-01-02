@@ -31,6 +31,10 @@ export const theme = createTheme({
         // Always leave room for a scrollbar where one takes up space (desktop browsers), so the centered page
         // doesn't shift sideways between pages that scroll and pages that don't.
         html: { scrollbarGutter: 'stable' },
+        // Nothing in the app is meant to be copied, and a long press selecting text (or opening iOS's link menu)
+        // covers the page, so only what's typed in a field can be selected.
+        body: { userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' },
+        'input, textarea': { userSelect: 'text', WebkitUserSelect: 'text' },
       },
     },
   },
