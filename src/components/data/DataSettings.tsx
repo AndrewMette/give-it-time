@@ -16,6 +16,8 @@ import { saveBackupFile } from './saveBackupFile'
 interface DataSettingsProps {
   /** Called after an import or delete, so forms showing stored data (e.g. the profile) can reload. */
   onDataReplaced: () => void
+  /** Shows the section without allowing anything to be exported, imported or deleted. */
+  disabled?: boolean
 }
 
 /** e.g. "Last backup: today", "Last backup: 23 days ago", or "No backups yet". */
@@ -27,7 +29,7 @@ function lastBackupText(lastBackupAt: number | null, today: string): string {
 }
 
 /** Settings → Data: export a backup, import one (replacing everything), or delete everything. */
-export default function DataSettings({ onDataReplaced }: DataSettingsProps) {
+export default function DataSettings({ onDataReplaced, disabled = false }: DataSettingsProps) {
   const { settings, updateSettings, deleteAllData, importData } = useSettings()
   const today = useToday()
   const attempt = useAttempt()
@@ -67,28 +69,31 @@ export default function DataSettings({ onDataReplaced }: DataSettingsProps) {
     showNotice('All data deleted')
   }
 
+  // Greyed like the disabled buttons while the section can't be used.
+  const textColor = { color: disabled ? 'text.disabled' : 'text.secondary' }
+
   return (
     <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
-      <Typography variant="h6" component="h2">
+      <Typography variant="h6" component="h2" sx={disabled ? { color: 'text.disabled' } : undefined}>
         Data
       </Typography>
-      <Typography color="text.secondary">
+      <Typography sx={textColor}>
         Your data is stored only on this device. Export a backup to keep it safe or move it to another device. Importing a
         backup replaces everything here.
       </Typography>
       <Stack direction="row" spacing={2} sx={{ alignItems: 'flex-start' }}>
-        <Button variant="outlined" onClick={handleExport}>
+        <Button variant="outlined" onClick={handleExport} disabled={disabled}>
           Export data
         </Button>
-        <ImportDataButton onBackup={async (backup) => setPendingImport(backup)}>Import data</ImportDataButton>
+        <ImportDataButton onBackup={async (backup) => setPendingImport(backup)} disabled={disabled}>Import data</ImportDataButton>
       </Stack>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={textColor}>
         {lastBackupText(settings.lastBackupAt, today)}
       </Typography>
-      <Typography color="text.secondary" sx={{ pt: 2 }}>
+      <Typography sx={{ ...textColor, pt: 2 }}>
         Deleting removes all weights, foods, recipes, logged food, exercises, your profile, and settings.
       </Typography>
-      <Button color="error" variant="outlined" onClick={() => setConfirmDeleteOpen(true)}>
+      <Button color="error" variant="outlined" onClick={() => setConfirmDeleteOpen(true)} disabled={disabled}>
         Delete all data
       </Button>
 

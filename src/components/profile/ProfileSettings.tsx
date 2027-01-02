@@ -14,16 +14,16 @@ import { useSave } from '../useSave'
 import ProfileFields from './ProfileFields'
 import { initialProfileValues, profileFromValues, type ProfileValues } from './profileValues'
 
-/** The Settings section for editing the profile asked for at startup. */
-export default function ProfileSettings() {
+/** The Settings section for editing the profile asked for at startup. `disabled` shows it without allowing changes. */
+export default function ProfileSettings({ disabled = false }: { disabled?: boolean }) {
   const { data: saved, loaded, error, failed, retry } = useLoad(loadProfile)
 
   if (failed) return <LoadProblem what="your details" error={error} onRetry={retry} />
   if (!loaded) return null
-  return <ProfileForm initial={saved} />
+  return <ProfileForm initial={saved} disabled={disabled} />
 }
 
-function ProfileForm({ initial }: { initial: Profile | undefined }) {
+function ProfileForm({ initial, disabled }: { initial: Profile | undefined; disabled: boolean }) {
   const [saved, setSaved] = useState(initial)
   const unit = distanceUnitFor(useSettings().settings.unitSystem)
   const [values, setValues] = useState(() => initialProfileValues(saved))
@@ -52,12 +52,12 @@ function ProfileForm({ initial }: { initial: Profile | undefined }) {
 
   return (
     <Stack component="form" spacing={2} onSubmit={handleSubmit} noValidate sx={{ alignItems: 'stretch' }}>
-      <Typography variant="h6" component="h2">
+      <Typography variant="h6" component="h2" sx={disabled ? { color: 'text.disabled' } : undefined}>
         About you
       </Typography>
-      <ProfileFields values={values} unit={unit} onChange={(changes) => setValues((current) => ({ ...current, ...changes }))} />
+      <ProfileFields values={values} unit={unit} disabled={disabled} onChange={(changes) => setValues((current) => ({ ...current, ...changes }))} />
       {saveError && <Alert severity="error">{saveError}</Alert>}
-      <Button type="submit" variant="outlined" disabled={!profile || !changed || saving} sx={{ alignSelf: 'flex-start' }}>
+      <Button type="submit" variant="outlined" disabled={disabled || !profile || !changed || saving} sx={{ alignSelf: 'flex-start' }}>
         Save
       </Button>
       <AppSnackbar open={noticeOpen} message="Saved" onClose={() => setNoticeOpen(false)} />

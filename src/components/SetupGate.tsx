@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { loadProfile } from '../db/profile'
 import { requestPersistentStorage } from '../db/storage'
 import { hasWeightEntries } from '../db/weightEntries'
+import { useTour } from '../tour/TourContext'
 import SetupScreen from './SetupScreen'
 import StartupProblem from './StartupProblem'
 
@@ -18,12 +19,13 @@ async function check(): Promise<Needs> {
 /**
  * On startup, requires the user's weight and profile (height, date of birth, sex) before using the app, asking on
  * one screen for only what's missing (or a backup to import instead). Checked only once, at startup: deleting weights
- * later doesn't lock the app until the next launch.
+ * later doesn't lock the app until the next launch. A new user (missing both) then starts the tour.
  */
 export default function SetupGate({ children }: { children: ReactNode }) {
   const [needs, setNeeds] = useState<Needs | null>(null)
   const [error, setError] = useState<{ error: unknown } | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const tour = useTour()
 
   useEffect(() => {
     let cancelled = false
@@ -66,7 +68,10 @@ export default function SetupGate({ children }: { children: ReactNode }) {
       <SetupScreen
         needsWeight={needs.weight}
         needsProfile={needs.profile}
-        onSaved={() => setNeeds({ weight: false, profile: false })}
+        onSaved={() => {
+          if (needs.weight && needs.profile) tour.start()
+          setNeeds({ weight: false, profile: false })
+        }}
         onImported={recheck}
       />
     )

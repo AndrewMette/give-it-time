@@ -8,6 +8,7 @@ import UpdatePrompt from './components/UpdatePrompt'
 import ErrorNoticeProvider from './errors/ErrorNoticeProvider'
 import SettingsProvider from './settings/SettingsProvider'
 import { theme } from './theme'
+import TourProvider from './tour/TourProvider'
 
 interface AppProps {
   router: DataRouter
@@ -20,19 +21,23 @@ interface AppProps {
 export default function App({ router, showSplash = true, requireSetup = true }: AppProps) {
   const [splashVisible, setSplashVisible] = useState(showSplash)
   const hideSplash = useCallback(() => setSplashVisible(false), [])
+  // Replaces the page the app opened on, so Back doesn't return there from the tour's first page.
+  const navigate = useCallback((path: string) => void router.navigate(path, { replace: true }), [router])
 
   return (
     <ThemeProvider theme={theme} noSsr>
       <CssBaseline enableColorScheme />
       <ErrorNoticeProvider>
         <SettingsProvider>
-          {requireSetup ? (
-            <SetupGate>
+          <TourProvider navigate={navigate}>
+            {requireSetup ? (
+              <SetupGate>
+                <RouterProvider router={router} />
+              </SetupGate>
+            ) : (
               <RouterProvider router={router} />
-            </SetupGate>
-          ) : (
-            <RouterProvider router={router} />
-          )}
+            )}
+          </TourProvider>
         </SettingsProvider>
       </ErrorNoticeProvider>
       <UpdatePrompt />

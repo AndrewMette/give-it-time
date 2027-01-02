@@ -9,10 +9,11 @@ interface ImportDataButtonProps {
   onBackup: (backup: Backup) => Promise<void>
   children: ReactNode
   variant?: ButtonProps['variant']
+  disabled?: boolean
 }
 
 /** Picks a backup file and checks it, showing why underneath if it can't be imported. */
-export default function ImportDataButton({ onBackup, children, variant = 'outlined' }: ImportDataButtonProps) {
+export default function ImportDataButton({ onBackup, children, variant = 'outlined', disabled = false }: ImportDataButtonProps) {
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
 
@@ -34,9 +35,9 @@ export default function ImportDataButton({ onBackup, children, variant = 'outlin
 
   return (
     <Stack spacing={0.5} sx={{ alignItems: 'inherit' }}>
-      <Button component="label" variant={variant} disabled={busy}>
+      <Button component="label" variant={variant} disabled={disabled || busy}>
         {children}
-        <input type="file" accept="application/json,.json" hidden onChange={handleFile} />
+        <input type="file" accept="application/json,.json" hidden disabled={disabled} onChange={handleFile} />
       </Button>
       {error && (
         <Typography role="alert" variant="body2" color="error">

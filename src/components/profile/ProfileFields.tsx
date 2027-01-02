@@ -16,12 +16,13 @@ interface ProfileFieldsProps {
   /** Height is entered in feet and inches for 'mi', centimeters for 'km'. */
   unit: DistanceUnit
   onChange: (changes: Partial<ProfileValues>) => void
+  disabled?: boolean
 }
 
 const sexLabels: Record<Sex, string> = { female: 'Female', male: 'Male' }
 
 /** Height, date of birth and sex inputs, shared by the startup screen and Settings. */
-export default function ProfileFields({ values, unit, onChange }: ProfileFieldsProps) {
+export default function ProfileFields({ values, unit, onChange, disabled = false }: ProfileFieldsProps) {
   const errors = profileErrors(values, unit)
   const number = (label: string, key: 'feet' | 'inches' | 'cm', adornment: string) => (
     <TextField
@@ -29,6 +30,7 @@ export default function ProfileFields({ values, unit, onChange }: ProfileFieldsP
       type="number"
       value={values[key]}
       onChange={(event) => onChange({ [key]: event.target.value })}
+      disabled={disabled}
       error={Boolean(errors.height)}
       sx={{ flex: 1 }}
       slotProps={{
@@ -40,7 +42,7 @@ export default function ProfileFields({ values, unit, onChange }: ProfileFieldsP
 
   return (
     <Stack spacing={3}>
-      <FormControl error={Boolean(errors.height)}>
+      <FormControl error={Boolean(errors.height)} disabled={disabled}>
         <FormLabel sx={{ mb: 1 }}>Height</FormLabel>
         {unit === 'mi' ? (
           <Stack direction="row" spacing={2}>
@@ -58,12 +60,13 @@ export default function ProfileFields({ values, unit, onChange }: ProfileFieldsP
         type="date"
         value={values.birthDate}
         onChange={(event) => onChange({ birthDate: event.target.value })}
+        disabled={disabled}
         error={Boolean(errors.birthDate)}
         helperText={errors.birthDate}
         slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: todayIso() } }}
       />
 
-      <FormControl>
+      <FormControl disabled={disabled}>
         <FormLabel id="sex-label" sx={{ mb: 1 }}>
           Sex
         </FormLabel>
@@ -72,6 +75,7 @@ export default function ProfileFields({ values, unit, onChange }: ProfileFieldsP
           fullWidth
           color="primary"
           aria-labelledby="sex-label"
+          disabled={disabled}
           value={values.sex || null}
           onChange={(_, sex: Sex | null) => sex && onChange({ sex })}
         >

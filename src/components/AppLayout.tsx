@@ -7,6 +7,7 @@ import { Link, Outlet, useLocation } from 'react-router'
 import { datedPath, useLogDate } from '../logDate'
 import OpenedOnProvider from './OpenedOnProvider'
 import { navItems, type NavItem } from '../routes'
+import { useTour } from '../tour/TourContext'
 
 /** Matches the current pathname to a nav item, treating nested paths (e.g. /pantry/123) and `childPaths` as their parent. */
 function activeNavItem(pathname: string): NavItem | undefined {
@@ -31,6 +32,15 @@ function Layout() {
   const active = activeNavItem(pathname)
   // From one dated tab to another (e.g. Journal ↔ Activity), stay on the same day; other tabs start fresh.
   const linkFor = (item: NavItem) => (active?.dated && item.dated ? datedPath(item.path, date) : item.path)
+  // The tour points at the button to tap next: brighter than usual, with the others dimmed and disabled until it's tapped.
+  const tour = useTour()
+  const spotlight = tour.step === 'settings' ? '/pantry' : undefined
+  const spotlightStyle = (item: NavItem) =>
+    spotlight === undefined
+      ? {}
+      : item.path === spotlight
+        ? { color: 'primary.main', bgcolor: 'rgba(var(--mui-palette-primary-mainChannel) / 0.12)', fontWeight: 'bold' }
+        : { opacity: 0.45 }
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh' }}>
@@ -58,6 +68,9 @@ function Layout() {
               value={item.path}
               label={item.label}
               icon={item.icon}
+              data-tour={spotlight === undefined ? undefined : item.path === spotlight ? 'spotlight' : 'dimmed'}
+              onClick={item.path === spotlight ? tour.finishStep : undefined}
+              disabled={spotlight !== undefined && item.path !== spotlight}
               // MUI's 80px minimum width and enlarged selected label don't fit six items on a
               // 360px-wide phone, so let items share the width and keep labels a constant size.
               sx={{
@@ -66,6 +79,8 @@ function Layout() {
                 [`& .${bottomNavigationActionClasses.label}.${bottomNavigationActionClasses.selected}`]: {
                   fontSize: '0.75rem',
                 },
+                transition: 'opacity 200ms, background-color 200ms',
+                ...spotlightStyle(item),
               }}
             />
           ))}

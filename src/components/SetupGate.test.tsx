@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { addDays, todayIso } from '../dates'
 import { exportBackup } from '../db/backup'
@@ -26,7 +26,7 @@ describe('a new user', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
   })
 
-  it("saves today's weight and the profile together, then opens the app", async () => {
+  it("saves today's weight and the profile together, then opens the app on Settings for the tour", async () => {
     const user = userEvent.setup()
     renderAppAt('/pantry', { requireSetup: true })
 
@@ -39,7 +39,7 @@ describe('a new user', () => {
     await user.click(screen.getByRole('button', { name: 'Female' }))
     await user.click(continueButton)
 
-    expect(await screen.findByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
     const [entry] = await listWeightEntries()
     expect(entry.date).toBe(todayIso())
     expect(entry.weightKg).toBeCloseTo(toKg(181.4, 'lb'))
@@ -80,6 +80,8 @@ describe('a new user', () => {
     await user.click(screen.getByRole('button', { name: 'Male' }))
     await user.click(screen.getByRole('button', { name: 'Continue' }))
 
+    await user.click(await screen.findByRole('button', { name: 'Skip tour' }))
+    await user.click(screen.getByRole('link', { name: 'Weight' }))
     expect(await screen.findByText('82.5 kg')).toBeInTheDocument()
     expect((await listWeightEntries())[0].weightKg).toBe(82.5)
     expect(await loadProfile()).toEqual({ heightCm: 165, birthDate: '1985-01-02', sex: 'male' })
@@ -218,5 +220,120 @@ describe('importing a backup instead', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This file isn’t a Give It Time backup.')
     expect(screen.getByRole('heading', { name: 'Welcome to Give It Time' })).toBeInTheDocument()
+  })
+})
+
+describe('the tour', () => {
+  async function finishSetup(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(await screen.findByRole('spinbutton', { name: /Current weight/ }), '180')
+    await user.type(screen.getByRole('spinbutton', { name: 'Feet' }), '5')
+    await user.type(screen.getByLabelText('Date of birth'), '1990-05-14')
+    await user.click(screen.getByRole('button', { name: 'Female' }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByRole('heading', { name: 'Settings' })
+  }
+  const tourMessage = /Indicate if you ever use a weighted vest or pack/
+  const navButton = (name: string) => within(screen.getByRole('navigation')).getByRole('link', { name })
+
+  it('circles the exercise and macro settings and points at Pantry, until Pantry is tapped', async () => {
+    const user = userEvent.setup()
+    const { router } = renderAppAt('/', { requireSetup: true })
+    await finishSetup(user)
+
+    expect(router.state.location.pathname).toBe('/settings')
+    expect(screen.getByText(tourMessage)).toHaveTextContent('Afterwards, tap the Pantry button.')
+    const circled = [...document.querySelectorAll('[data-tour-highlight]')].map((element) => element.querySelector('legend')?.textContent)
+    expect(circled).toEqual(['Exercise', 'Macros to track'])
+    expect(navButton('Pantry')).toHaveAttribute('data-tour', 'spotlight')
+    for (const name of ['Journal', 'Activity', 'Weight', 'Patterns', 'Settings']) {
+      expect(navButton(name)).toHaveAttribute('data-tour', 'dimmed')
+    }
+
+    await user.click(navButton('Pantry'))
+
+    expect(await screen.findByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
+    expect(navButton('Settings')).not.toHaveAttribute('data-tour')
+    await user.click(navButton('Settings'))
+    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+    expect(screen.queryByText(tourMessage)).not.toBeInTheDocument()
+    expect(document.querySelector('[data-tour-highlight]')).toBeNull()
+  })
+
+  it('allows nothing but the exercise and macro settings and Pantry: no other tabs, settings or scrolling', async () => {
+    const user = userEvent.setup()
+    const { router } = renderAppAt('/', { requireSetup: true })
+    await finishSetup(user)
+
+    for (const name of ['Journal', 'Activity', 'Weight', 'Patterns', 'Settings']) {
+      expect(navButton(name)).toHaveAttribute('aria-disabled', 'true')
+    }
+    await expect(user.click(navButton('Weight'))).rejects.toThrow(/pointer-events: none/)
+    expect(router.state.location.pathname).toBe('/settings')
+
+    expect(screen.getByRole('radio', { name: /Imperial/ })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: /Metric/ })).toBeDisabled()
+    expect(await screen.findByRole('heading', { name: 'About you' })).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: 'Feet' })).toBeDisabled()
+    expect(screen.getByLabelText('Date of birth')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Male' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Export data' })).toBeDisabled()
+    expect(screen.getByLabelText('Import data')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Delete all data' })).toBeDisabled()
+    expect(document.documentElement.style.overflow).toBe('hidden')
+
+    await user.click(screen.getByRole('checkbox', { name: 'Ask for added weight on walks and jogs' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Fiber' }))
+    await waitFor(async () => expect(await loadSettings()).toMatchObject({ showAddedWeight: true, untrackedMacros: ['fiberG'] }))
+
+    await user.click(navButton('Pantry'))
+    expect(await screen.findByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
+    expect(document.documentElement.style.overflow).toBe('')
+    expect(navButton('Weight')).not.toHaveAttribute('aria-disabled')
+    await user.click(navButton('Settings'))
+    expect(await screen.findByRole('spinbutton', { name: 'Feet' })).toBeEnabled()
+    expect(screen.getByRole('radio', { name: /Metric/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Delete all data' })).toBeEnabled()
+  })
+
+  it('can be skipped', async () => {
+    const user = userEvent.setup()
+    renderAppAt('/', { requireSetup: true })
+    await finishSetup(user)
+
+    await user.click(screen.getByRole('button', { name: 'Skip tour' }))
+
+    expect(screen.queryByText(tourMessage)).not.toBeInTheDocument()
+    expect(document.querySelector('[data-tour-highlight]')).toBeNull()
+    expect(navButton('Pantry')).not.toHaveAttribute('data-tour')
+    expect(navButton('Weight')).not.toHaveAttribute('aria-disabled')
+    expect(screen.getByRole('button', { name: 'Delete all data' })).toBeEnabled()
+    expect(document.documentElement.style.overflow).toBe('')
+  })
+
+  it('isn’t offered when only part of the setup was missing', async () => {
+    const user = userEvent.setup()
+    await saveProfile(profile)
+    renderAppAt('/pantry', { requireSetup: true })
+
+    await user.type(await screen.findByRole('spinbutton', { name: /Current weight/ }), '180')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(await screen.findByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
+    expect(navButton('Pantry')).not.toHaveAttribute('data-tour')
+  })
+
+  it('isn’t offered after importing a backup', async () => {
+    const user = userEvent.setup()
+    await saveWeightEntry({ date: '2026-12-01', weightKg: 75 })
+    await saveProfile(profile)
+    const text = JSON.stringify(await exportBackup())
+    await resetDb()
+    renderAppAt('/pantry', { requireSetup: true })
+
+    await user.upload(await screen.findByLabelText('Import a backup'), new File([text], 'backup.json', { type: 'application/json' }))
+
+    expect(await screen.findByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
+    expect(screen.queryByText(tourMessage)).not.toBeInTheDocument()
   })
 })
