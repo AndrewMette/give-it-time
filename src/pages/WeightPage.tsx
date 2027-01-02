@@ -11,11 +11,14 @@ import type { IsoDate, WeightEntry } from '../db/db'
 import { deleteWeightEntry, listWeightEntriesNewestFirst, saveWeightEntry } from '../db/weightEntries'
 import { useAttempt } from '../errors/ErrorNoticeContext'
 import { useSettings } from '../settings/SettingsContext'
+import { useTour } from '../tour/TourContext'
+import TourMessage from '../tour/TourMessage'
 import { weightUnitFor } from '../units'
 
 export default function WeightPage() {
   const { settings } = useSettings()
   const attempt = useAttempt()
+  const tour = useTour()
   const { data: entries, error, failed, reload, retry } = useLoad(listWeightEntriesNewestFirst)
   // Kept separate from `undoOpen` so the bar's message stays put while it animates closed.
   const [lastDeleted, setLastDeleted] = useState<WeightEntry | null>(null)
@@ -48,6 +51,12 @@ export default function WeightPage() {
         <Typography variant="h5" component="h1">
           Weight
         </Typography>
+        {tour.step === 'weight' && (
+          <TourMessage>
+            Enter your weight whenever you step on the scale. Only the last weight you enter for a day is remembered. You
+            already put the weight in today, so let&rsquo;s continue to Activity.
+          </TourMessage>
+        )}
         <WeightEntryForm weightUnit={weightUnitFor(settings.unitSystem)} existingEntries={entries ?? []} onSave={handleSave} />
       </Stack>
       <Stack spacing={1}>

@@ -2,9 +2,9 @@ import { createContext, useContext } from 'react'
 
 /**
  * The tour's steps, in order. Settings: pick the exercise and macro settings, then tap Pantry. Pantry: try adding
- * foods and recipes, then tap Weight.
+ * foods and recipes, then tap Weight. Weight: how weighing in works, then tap Activity.
  */
-export type TourStep = 'settings' | 'pantry'
+export type TourStep = 'settings' | 'pantry' | 'weight'
 
 export interface TourContextValue {
   /** The step being shown, or null when there's no tour. */
