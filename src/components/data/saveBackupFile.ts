@@ -10,7 +10,8 @@ export async function saveBackupFile(backup: Backup): Promise<'downloaded' | 'sh
   const file = new File([JSON.stringify(backup, null, 2)], backupFileName(todayIso()), { type: 'application/json' })
   if (window.matchMedia?.('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: 'Give It Time backup' })
+      // Only the file: iOS shares a title or text as an item of its own, so Save to Files would add a text file.
+      await navigator.share({ files: [file] })
       return 'shared'
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled'

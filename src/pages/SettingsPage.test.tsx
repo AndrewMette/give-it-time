@@ -249,6 +249,29 @@ describe('SettingsPage', () => {
       }
     })
 
+    it('shares only the backup file on a phone, so saving it doesn’t add a text file', async () => {
+      const user = userEvent.setup()
+      renderAppAt('/settings')
+      const exportButton = await screen.findByRole('button', { name: 'Export data' })
+      // A phone, after rendering so the theme doesn't pick up this stand-in for matchMedia.
+      const share = jest.fn().mockResolvedValue(undefined)
+      window.matchMedia = jest.fn().mockReturnValue({ matches: true })
+      Object.assign(navigator, { canShare: () => true, share })
+      try {
+        await user.click(exportButton)
+
+        expect(await screen.findByText('Last backup: today')).toBeInTheDocument()
+        expect(share).toHaveBeenCalledTimes(1)
+        const [shared] = share.mock.calls[0] as [ShareData]
+        expect(Object.keys(shared)).toEqual(['files'])
+        expect(shared.files?.map((file) => file.name)).toEqual([`give-it-time-backup-${todayIso()}.json`])
+      } finally {
+        delete (window as { matchMedia?: unknown }).matchMedia
+        delete (navigator as { canShare?: unknown }).canShare
+        delete (navigator as { share?: unknown }).share
+      }
+    })
+
     it('says how long ago the last backup was', async () => {
       await saveSettings({ ...defaultSettings, lastBackupAt: new Date(2026, 11, 8, 20).getTime() })
       renderAppAt('/settings')
