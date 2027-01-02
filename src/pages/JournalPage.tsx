@@ -24,6 +24,8 @@ import { useAttempt } from '../errors/ErrorNoticeContext'
 import { trackedMacros, type MacroDefinition } from '../foods/macros'
 import { addNutrients, formatAmount, formatCalories, formatMacros, noNutrients } from '../foods/nutrition'
 import { useSettings } from '../settings/SettingsContext'
+import { useTour } from '../tour/TourContext'
+import TourMessage from '../tour/TourMessage'
 
 /** Amount (for saved foods) and calories, then the tracked macros on a second line. */
 function describeEntry(entry: FoodLogEntry, macros: MacroDefinition[]) {
@@ -54,6 +56,7 @@ export default function JournalPage() {
   const macros = trackedMacros(useSettings().settings)
   const { date, isToday } = useLogDate()
   const attempt = useAttempt()
+  const tour = useTour()
   const { data: current, error, failed, reload, retry } = useLoad(useCallback(() => loadDay(date), [date]))
   // Kept separate from `undoOpen` so the bar's message stays put while it animates closed.
   const [lastDeleted, setLastDeleted] = useState<FoodLogEntry | null>(null)
@@ -85,6 +88,13 @@ export default function JournalPage() {
         <Typography variant="h5" component="h1">
           Journal
         </Typography>
+        {tour.step === 'journal' && (
+          <TourMessage>
+            The Journal page is probably the busiest. It lets you track the food you eat (both items you&rsquo;ve entered
+            in Pantry and one-off items), and shows the total calories you&rsquo;ve eaten today as well as your net
+            calories. Tap the Patterns button for the last part of the tour.
+          </TourMessage>
+        )}
         <DayPicker path="/" />
       </Stack>
 

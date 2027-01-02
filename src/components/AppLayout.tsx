@@ -33,8 +33,10 @@ function Layout() {
   // From one dated tab to another (e.g. Journal ↔ Activity), stay on the same day; other tabs start fresh.
   const linkFor = (item: NavItem) => (active?.dated && item.dated ? datedPath(item.path, date) : item.path)
   // The tour points at the button to tap next: brighter than usual, with the others dimmed and disabled until it's tapped.
+  // On its last step nothing is pointed at, and any button ends it.
   const tour = useTour()
   const spotlight = tour.spotlight ?? undefined
+  const endsStep = (item: NavItem) => (spotlight === undefined ? tour.step !== null : item.path === spotlight)
   const spotlightStyle = (item: NavItem) =>
     spotlight === undefined
       ? {}
@@ -69,7 +71,7 @@ function Layout() {
               label={item.label}
               icon={item.icon}
               data-tour={spotlight === undefined ? undefined : item.path === spotlight ? 'spotlight' : 'dimmed'}
-              onClick={item.path === spotlight ? tour.finishStep : undefined}
+              onClick={endsStep(item) ? tour.finishStep : undefined}
               disabled={spotlight !== undefined && item.path !== spotlight}
               // MUI's 80px minimum width and enlarged selected label don't fit six items on a
               // 360px-wide phone, so let items share the width and keep labels a constant size.

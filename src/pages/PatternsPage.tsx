@@ -24,6 +24,8 @@ import { listWeightEntries } from '../db/weightEntries'
 import { trackedMacros } from '../foods/macros'
 import { formatAmount, formatCalories } from '../foods/nutrition'
 import { useSettings } from '../settings/SettingsContext'
+import { useTour } from '../tour/TourContext'
+import TourMessage from '../tour/TourMessage'
 import { accentColors, macroColors, primaryColors } from '../theme'
 import { estimateExpenditure, predictWeight } from '../patterns/expenditure'
 import { formatChange, formatMonthDay, toLocalDate } from '../patterns/format'
@@ -284,6 +286,7 @@ function PatternChartView({ title, onShowChart, series, shows, onToggle, yAxes, 
 
 export default function PatternsPage() {
   const { settings, updateSettings } = useSettings()
+  const tour = useTour()
   // The range, chart and hidden lines are settings so they're kept when leaving the page and coming back.
   const { hiddenPatternLines } = settings
   const weightUnit = weightUnitFor(settings.unitSystem)
@@ -397,6 +400,15 @@ export default function PatternsPage() {
       <Typography variant="h5" component="h1">
         Patterns
       </Typography>
+      {tour.step === 'patterns' && (
+        <TourMessage last>
+          Here you&rsquo;ll see graphs of your weight and net calories (averaged over 7 days). If you track any macros, you
+          can see graphs of those too. If you haven&rsquo;t weighed in today, you&rsquo;ll also get a prediction of what
+          you weigh today based on your net calories. The more data you enter, the more accurate the predictions should
+          become, but keep in mind that no prediction is perfect. To finish the tour, dismiss this message or tap
+          whichever button you&rsquo;d like.
+        </TourMessage>
+      )}
 
       {failed && <LoadProblem what="your patterns" error={error} onRetry={retry} />}
 

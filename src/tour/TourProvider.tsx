@@ -1,12 +1,17 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { TourContext, type TourStep } from './TourContext'
 
-/** Each step's page, and the bottom nav button that ends it (which opens the next step's page). */
-const steps: { step: TourStep; path: string; spotlight: string }[] = [
+/**
+ * Each step's page, and the bottom nav button that ends it (which opens the next step's page). The last step has none:
+ * nothing is disabled, and any nav button (or Finish tour) ends the tour.
+ */
+const steps: { step: TourStep; path: string; spotlight: string | null }[] = [
   { step: 'settings', path: '/settings', spotlight: '/pantry' },
   { step: 'pantry', path: '/pantry', spotlight: '/weight' },
   { step: 'weight', path: '/weight', spotlight: '/activity' },
   { step: 'activity', path: '/activity', spotlight: '/' },
+  { step: 'journal', path: '/', spotlight: '/patterns' },
+  { step: 'patterns', path: '/patterns', spotlight: null },
 ]
 
 interface TourProviderProps {

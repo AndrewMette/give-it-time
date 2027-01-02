@@ -3,14 +3,18 @@ import { createContext, useContext } from 'react'
 /**
  * The tour's steps, in order. Settings: pick the exercise and macro settings, then tap Pantry. Pantry: try adding
  * foods and recipes, then tap Weight. Weight: how weighing in works, then tap Activity. Activity: logging
- * exercise (weight lifting's MET, Other), then tap Journal.
+ * exercise (weight lifting's MET, Other), then tap Journal. Journal: tap Patterns. Patterns: the
+ * charts and predictions; nothing is disabled, and any nav button or Finish tour ends the tour.
  */
-export type TourStep = 'settings' | 'pantry' | 'weight' | 'activity'
+export type TourStep = 'settings' | 'pantry' | 'weight' | 'activity' | 'journal' | 'patterns'
 
 export interface TourContextValue {
   /** The step being shown, or null when there's no tour. */
   step: TourStep | null
-  /** The bottom nav button (its path) that ends the step; the others are dimmed and disabled meanwhile. */
+  /**
+   * The bottom nav button (its path) that ends the step; the others are dimmed and disabled meanwhile. Null on the last
+   * step (and with no tour), when nothing is disabled.
+   */
   spotlight: string | null
   /** Starts the tour for a new user, opening its first page. */
   start: () => void
