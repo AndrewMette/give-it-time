@@ -109,7 +109,7 @@ function dailyLine(points: DatedValue[]): DatedPoint[] {
 interface DatedPoint {
   date: IsoDate
   value: number | null
-  /** Worked out rather than recorded (e.g. weight where a range starts between weigh-ins): no mark, and the tooltip says so. */
+  /** Worked out rather than recorded (e.g. weight where a range starts between weigh-ins): never marked, and the tooltip says so. */
   estimated?: boolean
 }
 
@@ -130,6 +130,9 @@ interface PatternSeries {
 
 /** An average line has no marks, except where a stretch with nothing logged on either side would leave a point unseen. */
 const markIsolated = (values: (number | null)[], index: number) => values[index - 1] == null && values[index + 1] == null
+
+/** A line that bridges its gaps has no marks, except a lone point, which would otherwise draw nothing. */
+const markLone = (values: (number | null)[]) => values.filter((value) => value !== null).length === 1
 
 /** A phrase below a chart, e.g. the change over the range; kept whole if the line wraps. */
 function Summary({ label, value, detail }: { label: string; value: string; detail: string }) {
@@ -358,8 +361,8 @@ export default function PatternsPage() {
     points: weightPoints,
     yAxisId: 'weight',
     connectNulls: true,
-    // Points help with a few weigh-ins but clutter the line with many.
-    showMark: () => visibleWeights.length <= 31,
+    // No mark per weigh-in, which crowds the line with frequent weigh-ins or a long range; the tooltip gives each value.
+    showMark: markLone,
     format: (value) => `${value.toFixed(1)} ${weightUnit}`,
   }
   const calorieSeries: PatternSeries = {

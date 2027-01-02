@@ -49,8 +49,8 @@ describe('PatternsPage', () => {
     // (2000 + 1400) ÷ 2; today is left out.
     expect(chart.getByLabelText('Average net calories')).toHaveTextContent('1700 net cal/day')
     expect(chart.lines()).toHaveLength(2)
-    // A mark per weigh-in; the average is a line without marks.
-    expect(chart.marks()).toHaveLength(2)
+    // Lines without marks, for the weigh-ins as for the average.
+    expect(chart.marks()).toHaveLength(0)
   })
 
   it('hides and shows lines, remembering the choice', async () => {
@@ -155,7 +155,7 @@ describe('PatternsPage', () => {
     const chart = await section('Weight and net calories')
     expect(chart.getByLabelText('Average net calories')).toHaveTextContent('2100 net cal/day')
     expect(screen.queryByText(/Record at least two weights/)).not.toBeInTheDocument()
-    // The weigh-in's mark, and the lone day of calories needs one to be seen.
+    // The lone weigh-in and the lone day of calories each need a mark to be seen.
     expect(chart.marks()).toHaveLength(2)
   })
 
@@ -181,9 +181,11 @@ describe('PatternsPage', () => {
     const since = new Intl.DateTimeFormat(undefined, { month: '2-digit', day: '2-digit' })
     const [year, month, day] = daysAgo(60).split('-').map(Number)
     expect(screen.getByLabelText('Weight change')).toHaveTextContent(`−3.0 kg since ${since.format(new Date(year, month - 1, day))}`)
-    expect(document.querySelector('.MuiLineChart-line')).not.toBeNull()
-    // One point per weigh-in in the last 3 months; the one from 200 days ago is left out.
-    expect(document.querySelectorAll('.MuiLineChart-mark')).toHaveLength(3)
+    // A point per weigh-in in the last 3 months, with no marks. The one from 200 days ago is left out, but the line
+    // starts at the range's edge from a weight estimated between it and the next.
+    const points = document.querySelector('.MuiLineChart-line')!.getAttribute('d')!.split(/[ML]/).filter(Boolean)
+    expect(points).toHaveLength(4)
+    expect(document.querySelectorAll('.MuiLineChart-mark')).toHaveLength(0)
   })
 
   it('starts the weight line at the edge of a range that begins between weigh-ins', async () => {
@@ -198,14 +200,12 @@ describe('PatternsPage', () => {
     // The change is from the first real weigh-in in the range, not the estimate.
     expect(chart.getByLabelText('Weight change')).toHaveTextContent('−2.2 lb since')
     const points = chart.lines()[0].getAttribute('d')!.split(/[ML]/).filter(Boolean)
-    // An estimated point where the range starts, then the two weigh-ins; only the weigh-ins are marked.
+    // An estimated point where the range starts, then the two weigh-ins.
     expect(points).toHaveLength(3)
-    expect(chart.marks()).toHaveLength(2)
 
     // A range that reaches back to the first weigh-in has nothing to estimate.
     await user.click(screen.getByRole('button', { name: '3M' }))
     expect(chart.lines()[0].getAttribute('d')!.split(/[ML]/).filter(Boolean)).toHaveLength(3)
-    expect(chart.marks()).toHaveLength(3)
   })
 
   it('changes the time range', async () => {
