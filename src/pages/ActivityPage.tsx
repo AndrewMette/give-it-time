@@ -44,6 +44,8 @@ import { useAttempt } from '../errors/ErrorNoticeContext'
 import { useLoad } from '../components/useLoad'
 import { useSave } from '../components/useSave'
 import { useSettings } from '../settings/SettingsContext'
+import { useTour } from '../tour/TourContext'
+import TourMessage from '../tour/TourMessage'
 import {
   elevationUnit,
   formatDistance,
@@ -128,6 +130,7 @@ function describeEntry(entry: ExerciseLogEntry, distanceUnit: DistanceUnit, weig
 export default function ActivityPage() {
   const { date, isToday } = useLogDate()
   const attempt = useAttempt()
+  const tour = useTour()
   const { unitSystem, showAddedWeight } = useSettings().settings
   const weightUnit = weightUnitFor(unitSystem)
   const distanceUnit = distanceUnitFor(unitSystem)
@@ -328,6 +331,14 @@ export default function ActivityPage() {
         <Typography variant="h5" component="h1">
           Activity
         </Typography>
+        {tour.step === 'activity' && (
+          <TourMessage>
+            Enter the exercise or other activity you do. Most activities calculate the calories burned for you, but
+            Weight Lifting lets you set the MET value if your workout is more or less vigorous than the suggested one. If
+            an activity you do isn&rsquo;t in the list, choose &ldquo;Other&rdquo; and fill out the form. Try it now if
+            you want, then tap the Journal button.
+          </TourMessage>
+        )}
         <DayPicker path="/activity" />
       </Stack>
 

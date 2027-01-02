@@ -6,6 +6,7 @@ const steps: { step: TourStep; path: string; spotlight: string }[] = [
   { step: 'settings', path: '/settings', spotlight: '/pantry' },
   { step: 'pantry', path: '/pantry', spotlight: '/weight' },
   { step: 'weight', path: '/weight', spotlight: '/activity' },
+  { step: 'activity', path: '/activity', spotlight: '/' },
 ]
 
 interface TourProviderProps {

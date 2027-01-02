@@ -235,6 +235,7 @@ describe('the tour', () => {
   const tourMessage = /Indicate if you ever use a weighted vest or pack/
   const pantryMessage = /Here you can add foods you regularly eat and combine them into recipes/
   const weightMessage = /Enter your weight whenever you step on the scale/
+  const activityMessage = /Enter the exercise or other activity you do/
   const navButton = (name: string) => within(screen.getByRole('navigation')).getByRole('link', { name })
 
   it('circles the exercise and macro settings and points at Pantry, until Pantry is tapped', async () => {
@@ -319,13 +320,60 @@ describe('the tour', () => {
     await user.click(navButton('Activity'))
 
     expect(await screen.findByRole('heading', { name: 'Activity' })).toBeInTheDocument()
+    expect(screen.queryByText(weightMessage)).not.toBeInTheDocument()
+    expect(navButton('Activity')).toHaveAttribute('data-tour', 'dimmed')
+  })
+
+  it('then shows Activity, explaining how exercise is logged, pointing at Journal until it’s tapped', async () => {
+    const user = userEvent.setup()
+    const { router } = renderAppAt('/', { requireSetup: true })
+    await finishSetup(user)
+    await user.click(navButton('Pantry'))
+    await user.click(navButton('Weight'))
+    await user.click(navButton('Activity'))
+
+    expect(await screen.findByText(activityMessage)).toHaveTextContent('Try it now if you want, then tap the Journal button.')
+    expect(navButton('Journal')).toHaveAttribute('data-tour', 'spotlight')
+    for (const name of ['Activity', 'Weight', 'Patterns', 'Pantry', 'Settings']) {
+      expect(navButton(name)).toHaveAttribute('data-tour', 'dimmed')
+      expect(navButton(name)).toHaveAttribute('aria-disabled', 'true')
+    }
+    await expect(user.click(navButton('Patterns'))).rejects.toThrow(/pointer-events: none/)
+    expect(router.state.location.pathname).toBe('/activity')
+
+    // Logging an exercise works as usual, and the tour carries on.
+    await user.click(screen.getByRole('combobox', { name: 'Exercise' }))
+    await user.click(await screen.findByRole('option', { name: 'Jogging' }))
+    await user.type(screen.getByRole('spinbutton', { name: /Minutes/ }), '30')
+    await user.click(screen.getByRole('button', { name: 'Add exercise' }))
+    await waitFor(() => expect(screen.getByRole('list', { name: 'Exercises done' })).toHaveTextContent('Jogging'))
+    expect(screen.getByText(activityMessage)).toBeInTheDocument()
+
+    await user.click(navButton('Journal'))
+
+    expect(router.state.location.pathname).toBe('/')
     for (const name of ['Journal', 'Activity', 'Weight', 'Patterns', 'Pantry', 'Settings']) {
       expect(navButton(name)).not.toHaveAttribute('data-tour')
       expect(navButton(name)).not.toHaveAttribute('aria-disabled')
     }
+    await user.click(navButton('Activity'))
+    expect(await screen.findByRole('heading', { name: 'Activity' })).toBeInTheDocument()
+    expect(screen.queryByText(activityMessage)).not.toBeInTheDocument()
+  })
+
+  it('can be skipped from Activity', async () => {
+    const user = userEvent.setup()
+    renderAppAt('/', { requireSetup: true })
+    await finishSetup(user)
+    await user.click(navButton('Pantry'))
     await user.click(navButton('Weight'))
-    expect(await screen.findByRole('heading', { name: 'Weight' })).toBeInTheDocument()
-    expect(screen.queryByText(weightMessage)).not.toBeInTheDocument()
+    await user.click(navButton('Activity'))
+
+    await user.click(await screen.findByRole('button', { name: 'Skip tour' }))
+
+    expect(screen.queryByText(activityMessage)).not.toBeInTheDocument()
+    expect(navButton('Patterns')).not.toHaveAttribute('aria-disabled')
+    expect(navButton('Journal')).not.toHaveAttribute('data-tour')
   })
 
   it('can be skipped from Weight', async () => {
