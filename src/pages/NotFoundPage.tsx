@@ -7,7 +7,7 @@ export default function NotFoundPage() {
       <Typography variant="h5" component="h1">
         Page not found
       </Typography>
-      <Typography color="text.secondary">There's nothing here.</Typography>
+      <Typography color="textSecondary">There's nothing here.</Typography>
     </Stack>
   )
 }

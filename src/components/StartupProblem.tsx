@@ -35,7 +35,7 @@ export default function StartupProblem(props: StartupProblemProps) {
           <Typography variant="h5" component="h1">
             {title}
           </Typography>
-          <Typography color="text.secondary">{message}</Typography>
+          <Typography color="textSecondary">{message}</Typography>
         </Stack>
         {action && (
           <Button variant="contained" size="large" onClick={action.onClick}>

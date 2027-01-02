@@ -109,7 +109,7 @@ export default function PantryPage() {
         <TourMessage>
           Here you can add foods you regularly eat and combine them into recipes. For example, &ldquo;Banana&rdquo;,
           &ldquo;Milk, 2%&rdquo; and &ldquo;Peanut Butter&rdquo; are foods, and a &ldquo;Smoothie&rdquo; that contains
-          all of them is a recipe. Try it now before tapping the Weight button.
+          all of them is a recipe. Try it now if you want, then tap the Weight button.
         </TourMessage>
       )}
       <Stack direction="row" spacing={2}>
@@ -122,7 +122,7 @@ export default function PantryPage() {
       </Stack>
 
       {foods.length === 0 ? (
-        <Typography color="text.secondary">
+        <Typography color="textSecondary">
           No foods yet. Add foods like &ldquo;Banana&rdquo; or &ldquo;2% milk&rdquo;, then combine them into recipes.
         </Typography>
       ) : (
@@ -145,7 +145,7 @@ export default function PantryPage() {
             }}
           />
           {visibleFoods.length === 0 ? (
-            <Typography color="text.secondary">No foods match &ldquo;{query.trim()}&rdquo;.</Typography>
+            <Typography color="textSecondary">No foods match &ldquo;{query.trim()}&rdquo;.</Typography>
           ) : (
             <List aria-label="Foods" disablePadding>
               {visibleFoods.map((food) => (

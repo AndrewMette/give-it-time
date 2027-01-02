@@ -44,8 +44,8 @@ export default function SettingsPage() {
       </Typography>
       {touring && (
         <TourMessage>
-          Indicate if you ever use a weighted vest or pack while you exercise, and any macros you want to track.
-          Afterwards, tap the Pantry button.
+          Indicate if you ever use a weighted vest or pack on walks or jogs, and any macros you want to track. Then
+          tap the Pantry button.
         </TourMessage>
       )}
       <FormControl disabled={touring}>
@@ -106,7 +106,7 @@ export default function SettingsPage() {
       <Divider />
       <DataSettings onDataReplaced={() => setProfileKey((key) => key + 1)} disabled={touring} />
 
-      <Typography variant="body2" color="text.secondary" align="center">
+      <Typography variant="body2" color="textSecondary" align="center">
         Give It Time {version}
       </Typography>
     </Stack>

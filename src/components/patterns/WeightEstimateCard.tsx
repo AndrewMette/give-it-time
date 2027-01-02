@@ -39,7 +39,7 @@ export default function WeightEstimateCard({ prediction, weighedInToday, expendi
       <CardContent>
         <Stack spacing={2} divider={<Divider />}>
           <div>
-            <Typography variant="overline" color="text.secondary" component="h2">
+            <Typography variant="overline" color="textSecondary" component="h2">
               Likely weight today
             </Typography>
             {prediction ? (
@@ -47,17 +47,17 @@ export default function WeightEstimateCard({ prediction, weighedInToday, expendi
                 <Typography variant="h4" component="p" aria-label="Estimated weight">
                   {formatWeight(prediction.predictedKg, weightUnit)}
                 </Typography>
-                <Typography color="text.secondary">
+                <Typography color="textSecondary">
                   {formatChange(prediction.predictedKg - prediction.from.weightKg, weightUnit)} since your{' '}
                   {formatWeight(prediction.from.weightKg, weightUnit)} weigh-in on {formatShortDate(prediction.from.date)}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" color="textSecondary">
                   {prediction.days} {prediction.days === 1 ? 'day' : 'days'} since then
                   {prediction.loggedDays === prediction.days ? ', all with food logged.' : `: ${describeDays(prediction, unloggedDays)}.`}
                 </Typography>
               </>
             ) : (
-              <Typography color="text.secondary">
+              <Typography color="textSecondary">
                 {weighedInToday ? (
                   'You already weighed in today, so there’s nothing to estimate.'
                 ) : (
@@ -70,16 +70,16 @@ export default function WeightEstimateCard({ prediction, weighedInToday, expendi
           </div>
 
           <div>
-            <Typography variant="overline" color="text.secondary" component="h2">
+            <Typography variant="overline" color="textSecondary" component="h2">
               Calories you use
             </Typography>
             <Typography variant="h6" component="p">
               <span aria-label="Calories used a day">{formatCalories(expenditure.estimate)}</span>{' '}
-              <Typography component="span" color="text.secondary">
+              <Typography component="span" color="textSecondary">
                 a day, plus any activity
               </Typography>
             </Typography>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" color="textSecondary">
               {learned
                 ? `${Math.round(expenditure.learnedShare * 100)}% from the ${learned.loggedDays} days you logged in the last ${LEARNING_DAYS / 7} weeks (${formatCalories(learned.value)}), the rest from the Mifflin-St Jeor formula (${formatCalories(expenditure.formula)}). The more you log, the more it relies on your logs.`
                 : 'From the Mifflin-St Jeor formula, using your height, weight, age and sex. After two weeks of logging food, with weigh-ins spread across them, it will learn from your actual results.'}

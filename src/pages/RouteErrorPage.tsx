@@ -27,7 +27,7 @@ export default function RouteErrorPage() {
           <Typography variant="h5" component="h1">
             {updated ? 'Give It Time was updated' : 'Something went wrong'}
           </Typography>
-          <Typography color="text.secondary">
+          <Typography color="textSecondary">
             {updated ? 'Reload to finish updating.' : 'Reload to try again.'} Your data hasn’t been changed.
           </Typography>
         </Stack>

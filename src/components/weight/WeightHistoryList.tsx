@@ -17,7 +17,7 @@ interface WeightHistoryListProps {
 
 export default function WeightHistoryList({ entries, weightUnit, onDelete }: WeightHistoryListProps) {
   if (entries.length === 0) {
-    return <Typography color="text.secondary">No weights recorded yet.</Typography>
+    return <Typography color="textSecondary">No weights recorded yet.</Typography>
   }
 
   return (

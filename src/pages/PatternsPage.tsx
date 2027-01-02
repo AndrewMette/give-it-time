@@ -136,7 +136,7 @@ function Summary({ label, value, detail }: { label: string; value: string; detai
   return (
     <Box component="span" aria-label={label} sx={{ whiteSpace: 'nowrap' }}>
       <strong>{value}</strong>{' '}
-      <Typography component="span" color="text.secondary">
+      <Typography component="span" color="textSecondary">
         {detail}
       </Typography>
     </Box>
@@ -152,7 +152,7 @@ function Summaries({ children }: { children: ReactNode[] }) {
       {shown.map((child, index) => (
         <Box component="span" key={index}>
           {index > 0 && (
-            <Typography component="span" color="text.secondary">
+            <Typography component="span" color="textSecondary">
               {' · '}
             </Typography>
           )}
@@ -253,9 +253,9 @@ function PatternChartView({ title, onShowChart, series, shows, onToggle, yAxes, 
         })}
       </Stack>
       {shown.length === 0 ? (
-        <Typography color="text.secondary">Choose a line above to see the chart.</Typography>
+        <Typography color="textSecondary">Choose a line above to see the chart.</Typography>
       ) : dates.length === 0 ? (
-        <Typography color="text.secondary">{empty}</Typography>
+        <Typography color="textSecondary">{empty}</Typography>
       ) : (
         <>
           <LineChart
@@ -403,17 +403,17 @@ export default function PatternsPage() {
       {tour.step === 'patterns' && (
         <TourMessage last>
           Here you&rsquo;ll see graphs of your weight and net calories (averaged over 7 days). If you track any macros, you
-          can see graphs of those too. If you haven&rsquo;t weighed in today, you&rsquo;ll also get a prediction of what
-          you weigh today based on your net calories. The more data you enter, the more accurate the predictions should
-          become, but keep in mind that no prediction is perfect. To finish the tour, dismiss this message or tap
-          whichever button you&rsquo;d like.
+          can see graphs of those too. If you haven&rsquo;t weighed in today, you&rsquo;ll also get an estimate of your
+          weight today, based on your net calories. The more data you enter, the more accurate the estimates should
+          become, but keep in mind that no estimate is perfect. To finish the tour, tap Finish tour or any button
+          below.
         </TourMessage>
       )}
 
       {failed && <LoadProblem what="your patterns" error={error} onRetry={retry} />}
 
       {data && data.weights.length < 2 && data.calories.length === 0 ? (
-        <Typography color="text.secondary">
+        <Typography color="textSecondary">
           Record at least two weights on the <Link to="/weight">Weight</Link> page, or log food on the{' '}
           <Link to="/">Journal</Link> page, to see your patterns.
         </Typography>

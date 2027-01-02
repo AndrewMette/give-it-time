@@ -191,7 +191,7 @@ export default function RecipeForm({ recipe, foods, onSave }: RecipeFormProps) {
           Total: {describe(total)}
         </Typography>
         {servingsValid && servingsValue !== 1 && (
-          <Typography color="text.secondary">
+          <Typography color="textSecondary">
             Per serving: {describe(perServing)}
           </Typography>
         )}

@@ -75,7 +75,7 @@ export default function SetupScreen({ needsWeight, needsProfile, onSaved, onImpo
           <Typography variant="h5" component="h1">
             Welcome to Give It Time
           </Typography>
-          <Typography color="text.secondary">{intro(needsWeight, needsProfile)}</Typography>
+          <Typography color="textSecondary">{intro(needsWeight, needsProfile)}</Typography>
         </Stack>
         <ToggleButtonGroup
           exclusive

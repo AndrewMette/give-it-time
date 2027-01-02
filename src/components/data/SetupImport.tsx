@@ -9,7 +9,7 @@ export default function SetupImport({ onImported }: { onImported: () => void }) 
 
   return (
     <Stack spacing={0.5} sx={{ alignItems: 'center', textAlign: 'center' }}>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         Used Give It Time on another device?
       </Typography>
       <ImportDataButton

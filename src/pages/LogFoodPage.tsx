@@ -63,7 +63,7 @@ function EntryGone() {
       <Typography variant="h5" component="h1">
         Edit food
       </Typography>
-      <Typography color="text.secondary">This entry was deleted.</Typography>
+      <Typography color="textSecondary">This entry was deleted.</Typography>
       <Button component={Link} to={datedPath('/', date)} variant="outlined" sx={{ alignSelf: 'flex-start' }}>
         Back to Journal
       </Button>
@@ -160,7 +160,7 @@ function LogFoodForm({ foods, entry }: { foods: Food[]; entry?: FoodLogEntry }) 
         <Typography variant="h5" component="h1">
           {entry ? 'Edit food' : 'Log food'}
         </Typography>
-        <Typography color="text.secondary">{isToday ? `Today, ${formatIsoDate(date)}` : formatIsoDate(date)}</Typography>
+        <Typography color="textSecondary">{isToday ? `Today, ${formatIsoDate(date)}` : formatIsoDate(date)}</Typography>
       </Stack>
       <Autocomplete
         freeSolo

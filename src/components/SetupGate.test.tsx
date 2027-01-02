@@ -232,7 +232,7 @@ describe('the tour', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     await screen.findByRole('heading', { name: 'Settings' })
   }
-  const tourMessage = /Indicate if you ever use a weighted vest or pack/
+  const settingsMessage = /Indicate if you ever use a weighted vest or pack/
   const pantryMessage = /Here you can add foods you regularly eat and combine them into recipes/
   const weightMessage = /Enter your weight whenever you step on the scale/
   const activityMessage = /Enter the exercise or other activity you do/
@@ -245,7 +245,7 @@ describe('the tour', () => {
     await finishSetup(user)
 
     expect(router.state.location.pathname).toBe('/settings')
-    expect(screen.getByText(tourMessage)).toHaveTextContent('Afterwards, tap the Pantry button.')
+    expect(screen.getByText(settingsMessage)).toHaveTextContent('Then tap the Pantry button.')
     const circled = [...document.querySelectorAll('[data-tour-highlight]')].map((element) => element.querySelector('legend')?.textContent)
     expect(circled).toEqual(['Exercise', 'Macros to track'])
     expect(navButton('Pantry')).toHaveAttribute('data-tour', 'spotlight')
@@ -256,7 +256,7 @@ describe('the tour', () => {
     await user.click(navButton('Pantry'))
 
     expect(await screen.findByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
-    expect(screen.queryByText(tourMessage)).not.toBeInTheDocument()
+    expect(screen.queryByText(settingsMessage)).not.toBeInTheDocument()
     expect(navButton('Pantry')).toHaveAttribute('data-tour', 'dimmed')
   })
 
@@ -266,7 +266,7 @@ describe('the tour', () => {
     await finishSetup(user)
     await user.click(navButton('Pantry'))
 
-    expect(await screen.findByText(pantryMessage)).toHaveTextContent('Try it now before tapping the Weight button.')
+    expect(await screen.findByText(pantryMessage)).toHaveTextContent('Try it now if you want, then tap the Weight button.')
     expect(navButton('Weight')).toHaveAttribute('data-tour', 'spotlight')
     for (const name of ['Journal', 'Activity', 'Patterns', 'Pantry', 'Settings']) {
       expect(navButton(name)).toHaveAttribute('data-tour', 'dimmed')
@@ -300,7 +300,7 @@ describe('the tour', () => {
     await user.click(navButton('Weight'))
 
     expect(await screen.findByText(weightMessage)).toHaveTextContent(
-      'You already put the weight in today, so let’s continue to Activity.',
+      'You already weighed in today, so tap the Activity button to continue.',
     )
     expect(navButton('Activity')).toHaveAttribute('data-tour', 'spotlight')
     for (const name of ['Journal', 'Weight', 'Patterns', 'Pantry', 'Settings']) {
@@ -380,7 +380,7 @@ describe('the tour', () => {
     for (const name of ['Pantry', 'Weight', 'Activity', 'Journal', 'Patterns']) await user.click(navButton(name))
 
     expect(await screen.findByText(patternsMessage)).toHaveTextContent(
-      'To finish the tour, dismiss this message or tap whichever button you’d like.',
+      'To finish the tour, tap Finish tour or any button below.',
     )
     expect(screen.queryByRole('button', { name: 'Skip tour' })).not.toBeInTheDocument()
     for (const name of ['Journal', 'Activity', 'Weight', 'Patterns', 'Pantry', 'Settings']) {
@@ -403,7 +403,7 @@ describe('the tour', () => {
     await user.click(navButton('Settings'))
 
     expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
-    expect(screen.queryByText(tourMessage)).not.toBeInTheDocument()
+    expect(screen.queryByText(settingsMessage)).not.toBeInTheDocument()
     await user.click(navButton('Patterns'))
     expect(await screen.findByRole('heading', { name: 'Patterns' })).toBeInTheDocument()
     expect(screen.queryByText(patternsMessage)).not.toBeInTheDocument()
@@ -495,7 +495,7 @@ describe('the tour', () => {
 
     await user.click(screen.getByRole('button', { name: 'Skip tour' }))
 
-    expect(screen.queryByText(tourMessage)).not.toBeInTheDocument()
+    expect(screen.queryByText(settingsMessage)).not.toBeInTheDocument()
     expect(document.querySelector('[data-tour-highlight]')).toBeNull()
     expect(navButton('Pantry')).not.toHaveAttribute('data-tour')
     expect(navButton('Weight')).not.toHaveAttribute('aria-disabled')
@@ -526,6 +526,6 @@ describe('the tour', () => {
     await user.upload(await screen.findByLabelText('Import a backup'), new File([text], 'backup.json', { type: 'application/json' }))
 
     expect(await screen.findByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
-    expect(screen.queryByText(tourMessage)).not.toBeInTheDocument()
+    expect(screen.queryByText(settingsMessage)).not.toBeInTheDocument()
   })
 })

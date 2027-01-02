@@ -97,7 +97,7 @@ export default function BasicFoodForm({ food, foods, onSave }: BasicFoodFormProp
             sx={{ flex: 1 }}
           />
         </Stack>
-        <Typography variant="caption" color="text.secondary" sx={{ px: 1.75 }}>
+        <Typography variant="caption" color="textSecondary" sx={{ px: 1.75 }}>
           Leave the unit blank when the food itself is the unit, like 1 banana.
         </Typography>
       </Stack>

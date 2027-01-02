@@ -91,7 +91,7 @@ export default function JournalPage() {
         {tour.step === 'journal' && (
           <TourMessage>
             The Journal page is probably the busiest. It lets you track the food you eat (both items you&rsquo;ve entered
-            in Pantry and one-off items), and shows the total calories you&rsquo;ve eaten today as well as your net
+            in Pantry and one-off items), and shows the total calories you&rsquo;ve eaten that day as well as your net
             calories. Tap the Patterns button for the last part of the tour.
           </TourMessage>
         )}
@@ -103,18 +103,18 @@ export default function JournalPage() {
       {current && (
         <Card variant="outlined">
           <CardContent>
-            <Typography variant="overline" color="text.secondary" component="h2">
+            <Typography variant="overline" color="textSecondary" component="h2">
               Net
             </Typography>
             <Typography variant="h4" component="p" aria-label="Net calories">
               {formatCalories(eaten - burned)}
             </Typography>
-            <Typography color="text.secondary">
+            <Typography color="textSecondary">
               <span aria-label="Calories eaten">{formatCalories(eaten)}</span> eaten −{' '}
               <span aria-label="Calories burned">{formatCalories(burned)}</span> exercise
             </Typography>
             {macros.length > 0 && (
-              <Typography color="text.secondary" aria-label="Macros eaten">
+              <Typography color="textSecondary" aria-label="Macros eaten">
                 {formatMacros(total, macros)}
               </Typography>
             )}
@@ -128,7 +128,7 @@ export default function JournalPage() {
 
       {entries &&
         (entries.length === 0 ? (
-          <Typography color="text.secondary">{isToday ? 'Nothing logged yet today.' : 'Nothing logged for this day.'}</Typography>
+          <Typography color="textSecondary">{isToday ? 'Nothing logged yet today.' : 'Nothing logged for this day.'}</Typography>
         ) : (
           <List aria-label="Foods eaten" disablePadding>
             {entries.map((entry) => (

@@ -53,8 +53,8 @@ export default function WeightPage() {
         </Typography>
         {tour.step === 'weight' && (
           <TourMessage>
-            Enter your weight whenever you step on the scale. Only the last weight you enter for a day is remembered. You
-            already put the weight in today, so let&rsquo;s continue to Activity.
+            Enter your weight whenever you step on the scale. If you enter more than one for a day, the last one replaces
+            the others. You already weighed in today, so tap the Activity button to continue.
           </TourMessage>
         )}
         <WeightEntryForm weightUnit={weightUnitFor(settings.unitSystem)} existingEntries={entries ?? []} onSave={handleSave} />

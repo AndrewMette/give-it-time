@@ -333,8 +333,8 @@ export default function ActivityPage() {
         </Typography>
         {tour.step === 'activity' && (
           <TourMessage>
-            Enter the exercise or other activity you do. Most activities calculate the calories burned for you, but
-            Weight Lifting lets you set the MET value if your workout is more or less vigorous than the suggested one. If
+            Enter the exercise or other activity you do. For most activities, the calories burned are calculated for
+            you, but Weight Lifting lets you set the MET value if your workout is more or less vigorous than the suggested one. If
             an activity you do isn&rsquo;t in the list, choose &ldquo;Other&rdquo; and fill out the form. Try it now if
             you want, then tap the Journal button.
           </TourMessage>
@@ -347,13 +347,13 @@ export default function ActivityPage() {
       {!failed && (
         <Card variant="outlined">
           <CardContent>
-            <Typography variant="overline" color="text.secondary" component="h2">
+            <Typography variant="overline" color="textSecondary" component="h2">
               Burned
             </Typography>
             <Typography variant="h4" component="p" aria-label="Calories burned">
               {formatCalories(totalCalories)}
             </Typography>
-            <Typography color="text.secondary" aria-label="Minutes exercised">
+            <Typography color="textSecondary" aria-label="Minutes exercised">
               {formatMinutes(totalMinutes)}
             </Typography>
           </CardContent>
@@ -505,11 +505,11 @@ export default function ActivityPage() {
             <Typography aria-label="Estimate">
               About <strong>{formatCalories(preview)}</strong> burned at {formatWeight(weight.weightKg, weightUnit)}
               {addedKg !== undefined && ` + ${formatAddedWeight(addedKg, weightUnit)} carried`}
-              <Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block' }}>
+              <Typography component="span" variant="body2" color="textSecondary" sx={{ display: 'block' }}>
                 {met} MET{metChanged && ` (${metSource.met} suggested)`} · {metSource.description}
               </Typography>
               {climbing !== undefined && climbing > 0 && elevationGainM !== undefined && (
-                <Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block' }}>
+                <Typography component="span" variant="body2" color="textSecondary" sx={{ display: 'block' }}>
                   Includes {formatCalories(climbing)} for {formatElevation(elevationGainM, distanceUnit)} of climbing
                 </Typography>
               )}
@@ -535,7 +535,7 @@ export default function ActivityPage() {
 
       {current &&
         (entries.length === 0 ? (
-          <Typography color="text.secondary">
+          <Typography color="textSecondary">
             {isToday ? 'No exercise logged yet today.' : 'No exercise logged for this day.'}
           </Typography>
         ) : (
